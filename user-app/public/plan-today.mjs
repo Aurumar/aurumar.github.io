@@ -97,6 +97,36 @@ function commitPlan(ctx,state,date,change,okText,before=()=>{},reopen=null,undoi
   return null;
 }
 
+// ---------- V20C_PLAY_LOOP: 아침 수락 카드 · 밤 정산 "내일 첫 할 일 한 줄" ----------
+// 제안은 읽기만(todayPlanModel·planOf). 쓰기는 위 commitPlan 한 곳 그대로(PLAN_DAY 1개 = 연산 1, 검사에 걸리면 쓰지 않고 코드를 돌려줌).
+// 돌려주는 값 = {code, wrote}: code가 있으면 쓰기 0(검사에 걸림), wrote = 저장을 시작함(끝은 앱의 기존 작업 잠금이 풀릴 때).
+const NO_WRITE=Object.freeze({code:null,wrote:false});
+function commitShared(ctx,date,change,okText){const code=commitPlan(ctx,SHARED,date,change,okText);return {code,wrote:!code};}// 아침 제안: carry = 어제 계획 중 끝내지 않은 줄(오늘에 같은 과목·세부내용 줄이 없을 때), have = 오늘(이번 주 계획에서 넣어 둔) 아직 안 한 줄(이미 기록 → 받기만, 쓰기 0),
+// copy = 오늘이 비었고 어제 줄을 모두 끝냈으면 "어제처럼"(copyPlan). 제안은 합쳐 최대 max개.
+export function morningPlanOffer({life=null,study=null,today,marks=null,ydayMarks=null,max=3}){
+  const yday=shiftDay(today,-1),y=todayPlanModel({life,study,date:yday,today,marks:ydayMarks}),t=todayPlanModel({life,study,date:today,today,marks});
+  const now=planOf(life,today)?.items??[],same=r=>now.some(x=>x.subjectId===r.subjectId&&x.title===r.title);
+  const pick=r=>({id:r.id,subjectId:r.subjectId,name:r.name,title:r.title,showTitle:r.showTitle,block:r.block});
+  const carry=y.rows.filter(r=>r.state!=='DONE'&&!same(r)).map(pick).slice(0,max);
+  const have=t.rows.filter(r=>r.state!=='DONE').map(pick).slice(0,Math.max(0,max-carry.length));
+  const copy=!now.length&&!carry.length&&y.rows.length?{n:y.rows.length,names:[...new Set(y.rows.map(r=>r.name))].slice(0,3)}:null;
+  return {date:today,carry,have,copy};
+}
+// [받기]: 고른 carry 줄을 오늘 계획 끝에 더하거나(새 id · 벽돌 NEW_ITEM_BRICKS · 같은 시간대), copy면 어제 계획을 그대로 복사. 둘 다 commitPlan 1번.
+export function acceptPlanOffer(ctx,date,{carry=[],copy=false}={}){
+  const id=i=>'p'+ctx.uid().slice(0,10)+i.toString(36);
+  if(!carry.length&&!copy)return NO_WRITE;
+  const change=copy?()=>copyPlan(planOf(ctx.getWhole().life??null,shiftDay(date,-1)),date,id).items:items=>[...items,...carry.map((r,i)=>({id:id(i),subjectId:r.subjectId,title:r.title,bricks:NEW_ITEM_BRICKS,block:r.block}))];
+  return commitShared(ctx,date,change,copy?'어제 계획을 넣었습니다.':'오늘 계획에 넣었습니다.');
+}
+// 밤 정산 "내일 첫 할 일 한 줄": 내일 계획 끝에 줄 1개(칩 시트와 같은 모양: 세부내용 비우면 과목 이름, 벽돌 NEW_ITEM_BRICKS). 비우면 쓰기 0.
+export function putPlanLine(ctx,date,{subjectId,title,block='M'}){
+  const name=lifeDefs(ctx.getWhole().life??null).subjects.find(s=>s.id===subjectId)?.name??'';
+  if(!String(title??'').trim()||!subjectId)return NO_WRITE;
+  const item={id:'p'+ctx.uid().slice(0,10),subjectId,title:titleOr(title,name),bricks:NEW_ITEM_BRICKS,block};
+  return commitShared(ctx,date,items=>[...items,item],'내일 계획에 넣었습니다.');
+}
+
 // ---------- 화면 ----------
 const SVGNS='http://www.w3.org/2000/svg';
 function maker(doc){

@@ -378,8 +378,8 @@
     },
     {
       "path": "user-app/public/app.mjs",
-      "sourceSha256": "3e223f04ac1f8d92b8a954291970d2940f06485b220ac012dd9f699054eca6a6",
-      "outputSha256": "3e223f04ac1f8d92b8a954291970d2940f06485b220ac012dd9f699054eca6a6",
+      "sourceSha256": "d123bd7c55524ec7f69a33efccab2c3548d05e72ee0f5931d60e8b00ea932c96",
+      "outputSha256": "d123bd7c55524ec7f69a33efccab2c3548d05e72ee0f5931d60e8b00ea932c96",
       "dependencies": [
         "user-app/public/fin-ledger.mjs",
         "user-app/public/fin-plan.mjs",
@@ -425,6 +425,7 @@
         "user-app/public/plan-today.mjs",
         "user-app/public/plan-week.mjs",
         "user-app/public/plan-month.mjs",
+        "user-app/public/play-today.mjs",
         "user-app/public/card-draft-box.mjs",
         "user-app/public/invest-model.mjs",
         "user-app/public/life-rebase.mjs",
@@ -901,8 +902,8 @@
     },
     {
       "path": "user-app/public/life-ui.mjs",
-      "sourceSha256": "986c936665087b75ab63afc4a298378aeb46e3299a0dc0f7773deef27fa5f420",
-      "outputSha256": "986c936665087b75ab63afc4a298378aeb46e3299a0dc0f7773deef27fa5f420",
+      "sourceSha256": "26e70a95d1f8d4f4b77cbfa779ca2ba45c4ec88c2a7f770ebd370b8b7e011d6a",
+      "outputSha256": "26e70a95d1f8d4f4b77cbfa779ca2ba45c4ec88c2a7f770ebd370b8b7e011d6a",
       "dependencies": [
         "user-app/public/ui-kit.mjs",
         "user-app/public/life-flow.mjs",
@@ -1045,8 +1046,8 @@
     },
     {
       "path": "user-app/public/plan-today.mjs",
-      "sourceSha256": "cdcae1ac2eab1b811b62b068f8c62ac7f3895cf6bd0a3ce83fed456b497decb4",
-      "outputSha256": "cdcae1ac2eab1b811b62b068f8c62ac7f3895cf6bd0a3ce83fed456b497decb4",
+      "sourceSha256": "2e44f561e6bd08029b753a44e9143a2a9df7901c1b596661914073232b3b3086",
+      "outputSha256": "2e44f561e6bd08029b753a44e9143a2a9df7901c1b596661914073232b3b3086",
       "dependencies": [
         "user-app/public/life-model.mjs",
         "user-app/public/life-achieve.mjs",
@@ -1076,6 +1077,13 @@
         "user-app/public/life-model.mjs",
         "user-app/public/life-plan.mjs"
       ],
+      "transforms": []
+    },
+    {
+      "path": "user-app/public/play-today.mjs",
+      "sourceSha256": "5d937cbfd567593f82910267d55a83252f3dff21e5d263d591c1d41c03ee345c",
+      "outputSha256": "5d937cbfd567593f82910267d55a83252f3dff21e5d263d591c1d41c03ee345c",
+      "dependencies": [],
       "transforms": []
     },
     {
@@ -1800,8 +1808,8 @@
     {
       "path": "styles.css",
       "sourcePath": "user-app/public/styles.css",
-      "sourceSha256": "7ef9f88ca69dc9dcca5535cc20828a0e76433fdeb69275ee1565d841a561751d",
-      "outputSha256": "7ef9f88ca69dc9dcca5535cc20828a0e76433fdeb69275ee1565d841a561751d"
+      "sourceSha256": "b069596b2329648375517f55839958a7f32f4edf92210b0831b1569a9a5ccfc2",
+      "outputSha256": "b069596b2329648375517f55839958a7f32f4edf92210b0831b1569a9a5ccfc2"
     },
     {
       "path": "public-config.json",

@@ -1283,6 +1283,179 @@ button.wr-choice.selected,button.wr-choice.selected:hover{background:var(--lb-go
 .tower-subject{display:flex;align-items:center;gap:8px}
 .tower-subject strong{margin-left:auto;font-variant-numeric:tabular-nums}
 @media(prefers-reduced-motion:reduce){.life-xp-float{display:none}}
+/* ===== 16-1. V20B "손이 가는 오늘" 첫 화면(play-today.mjs, 시안 V20A mock/play.css를 토큰 그대로). 색·글꼴·둥글기·그림자 = --lb-* 토큰만, 새 토큰 0. 글자 12px 이상, 누르는 곳 44px 이상.
+   한 열 최대 520px 가운데(폴드·PC 2열은 V20C). 아래 기존 칸(.lb-play-rest)은 구역 칩을 열 때만 보인다(접기만). ===== */
+.lb-play{display:flex;flex-direction:column;gap:10px;max-width:520px;margin:0 auto 10px}
+.lb-play-hud{position:relative;background:var(--lb-surface-solid);border-radius:var(--lb-r-3);box-shadow:var(--lb-shadow-1);padding:10px 12px 12px;border:1px solid var(--lb-line)}
+.lb-play-hud-top{display:flex;align-items:center;gap:8px;min-height:44px}
+.lb-play-lv{flex:none;width:44px;height:44px;border-radius:50%;background:var(--lb-metal);box-shadow:var(--lb-metal-edge),var(--lb-gold-glow);display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1}
+.lb-play-lv small{font-size:12px;font-weight:700;color:var(--lb-ink-3)}
+.lb-play-lv strong{font-size:18px;font-weight:800}
+button.lb-play-date{flex:1 1 auto;min-width:0;min-height:44px;display:flex;align-items:center;gap:4px;padding:0 4px;background:none;box-shadow:none;border:0;font-size:16px;font-weight:800;color:var(--lb-ink-1);justify-content:flex-start;word-break:keep-all}
+.lb-play-date span{font-size:13px;font-weight:600;color:var(--lb-ink-3)}
+.lb-play-stat{display:flex;align-items:center;gap:6px;flex:none}
+.lb-play-num{display:inline-flex;align-items:center;gap:4px;min-height:40px;padding:0 8px;border-radius:var(--lb-r-full);background:var(--lb-gold-soft);border:1px solid var(--lb-line);font-size:15px;font-weight:800;word-break:keep-all}
+.lb-play-num i{font-style:normal;font-size:13px;font-weight:600;color:var(--lb-ink-3)}
+.lb-play-flame{width:14px;height:18px;clip-path:polygon(50% 0,72% 30%,100% 58%,88% 92%,50% 100%,12% 92%,0 58%,28% 30%);background:var(--lb-metal);box-shadow:inset 0 -6px 0 var(--lb-warn-bg);display:inline-block}
+.lb-play-bricks{display:inline-flex;gap:2px;align-items:flex-end}
+.lb-play-bricks u{display:block;width:10px;height:14px;border-radius:2px;background:var(--lb-bg-2);box-shadow:inset 0 0 0 1px var(--lb-line);text-decoration:none}
+.lb-play-bricks u.on{background:var(--lb-metal);box-shadow:var(--lb-metal-edge)}
+.lb-play-bricks u.drop{animation:lb-play-drop .5s cubic-bezier(.3,1.4,.5,1)}
+.lb-play-hud-bar{display:flex;align-items:center;gap:2px;margin:2px -8px -6px 0}
+.lb-play-xp{position:relative;flex:1;height:22px;border-radius:var(--lb-r-full);background:var(--lb-bg-2);box-shadow:inset 0 0 0 1px var(--lb-line);overflow:hidden}
+.lb-play-xp-fill{position:absolute;inset:0 auto 0 0;border-radius:inherit;background:var(--lb-metal);box-shadow:var(--lb-metal-edge)}
+.lb-play-xp-gain{position:absolute;top:0;bottom:0;background:var(--lb-metal-hover);box-shadow:inset 0 0 0 1px var(--lb-metal-line);border-radius:0 var(--lb-r-full) var(--lb-r-full) 0;animation:lb-play-gain .6s ease-out}
+.lb-play-xp-txt{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:800;color:var(--lb-ink-1)}
+.lb-play-w0{width:0}.lb-play-w5{width:5%}.lb-play-w10{width:10%}.lb-play-w15{width:15%}.lb-play-w20{width:20%}.lb-play-w25{width:25%}.lb-play-w30{width:30%}.lb-play-w35{width:35%}.lb-play-w40{width:40%}.lb-play-w45{width:45%}.lb-play-w50{width:50%}
+.lb-play-w55{width:55%}.lb-play-w60{width:60%}.lb-play-w65{width:65%}.lb-play-w70{width:70%}.lb-play-w75{width:75%}.lb-play-w80{width:80%}.lb-play-w85{width:85%}.lb-play-w90{width:90%}.lb-play-w95{width:95%}.lb-play-w100{width:100%}
+.lb-play-l0{left:0}.lb-play-l5{left:5%}.lb-play-l10{left:10%}.lb-play-l15{left:15%}.lb-play-l20{left:20%}.lb-play-l25{left:25%}.lb-play-l30{left:30%}.lb-play-l35{left:35%}.lb-play-l40{left:40%}.lb-play-l45{left:45%}.lb-play-l50{left:50%}
+.lb-play-l55{left:55%}.lb-play-l60{left:60%}.lb-play-l65{left:65%}.lb-play-l70{left:70%}.lb-play-l75{left:75%}.lb-play-l80{left:80%}.lb-play-l85{left:85%}.lb-play-l90{left:90%}.lb-play-l95{left:95%}.lb-play-l100{left:100%}
+button.lb-play-pend{flex:none;min-height:44px;min-width:64px;margin-left:6px;padding:0 12px;border-radius:var(--lb-r-full);font-size:14px;font-weight:800;box-shadow:var(--lb-metal-edge),var(--lb-gold-glow)}
+button.lb-play-dot{flex:none;width:44px;min-width:44px;height:44px;min-height:44px;border-radius:50%;background:none;border:0;box-shadow:none;padding:0;display:inline-flex;align-items:center;justify-content:center}
+button.lb-play-dot::after{content:"";width:10px;height:10px;border-radius:50%;background:var(--lb-ok);box-shadow:0 0 0 3px var(--lb-ok-bg)}
+button.lb-play-dot.info::after{background:var(--lb-metal);box-shadow:0 0 0 1px var(--lb-metal-line),0 0 0 4px var(--lb-gold-soft)}
+button.lb-play-dot.warn::after{background:var(--lb-warn);box-shadow:0 0 0 3px var(--lb-warn-bg)}
+button.lb-play-dot.bad::after{background:var(--lb-bad);box-shadow:0 0 0 3px var(--lb-bad-bg)}
+.lb-play-float{position:absolute;right:64px;bottom:34px;font-size:18px;font-weight:900;color:var(--lb-ink-1);background:var(--lb-metal);box-shadow:var(--lb-metal-edge),var(--lb-gold-glow);border-radius:var(--lb-r-full);padding:2px 10px;pointer-events:none;animation:lb-play-float .6s ease-out both}
+.lb-play-band{display:flex;align-items:center;gap:10px;min-height:48px;padding:6px 6px 6px 12px;border-radius:var(--lb-r-2);background:var(--lb-warn-bg);border:1px solid var(--lb-warn-line);color:var(--lb-ink-1);font-size:13px;font-weight:600;line-height:1.4}
+.lb-play-band.bad{background:var(--lb-bad-bg);border-color:var(--lb-bad-line)}
+.lb-play-band.info{background:var(--lb-gold-soft);border-color:var(--lb-line)}
+.lb-play-band strong{color:var(--lb-warn)}
+.lb-play-band.bad strong{color:var(--lb-bad)}
+.lb-play-band p{margin:0;flex:1;min-width:0;overflow-wrap:anywhere}
+.lb-play-band button{flex:none;min-height:44px;padding:0 12px;font-size:13px}
+.lb-play-band-top{margin:0 0 12px}
+.lb-play-now{position:relative;background:var(--lb-surface-solid);border-radius:var(--lb-r-3);padding:10px 12px 12px;box-shadow:var(--lb-shadow-1);border:1px solid var(--lb-line)}
+.lb-play-now-head{display:flex;justify-content:space-between;align-items:baseline;font-size:13px;font-weight:700;color:var(--lb-ink-3);margin:0 2px 8px}
+.lb-play-now-head em{font-style:normal;color:var(--lb-ink-1)}
+button.lb-play-go{display:flex;align-items:center;gap:12px;width:100%;min-height:72px;padding:10px 16px;border-radius:var(--lb-r-2);text-align:left;font-size:20px;font-weight:800;box-shadow:var(--lb-metal-edge),var(--lb-gold-glow)}
+.lb-play-go .ic{flex:none;width:44px;height:44px;border-radius:50%;background:var(--lb-surface-solid);display:flex;align-items:center;justify-content:center;font-size:22px;box-shadow:inset 0 0 0 1px var(--lb-metal-line)}
+.lb-play-go-t{flex:1;min-width:0}
+.lb-play-go-t span{display:block;font-size:13px;font-weight:600;color:var(--lb-ink-3);line-height:1.3;overflow:hidden;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:1;line-clamp:1}
+.lb-play-go .xp{margin-left:auto;flex:none;font-size:14px;font-weight:800;padding:4px 10px;border-radius:var(--lb-r-full);background:var(--lb-surface-solid);box-shadow:inset 0 0 0 1px var(--lb-metal-line)}
+.lb-play-now-alt{display:flex;gap:8px;margin-top:8px}
+.lb-play-now-alt button{flex:1;min-width:0;min-height:44px;font-size:13px;padding:0 8px;background:var(--lb-surface-2);box-shadow:inset 0 0 0 1px var(--lb-line);overflow:hidden;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:1;line-clamp:1}
+.lb-play-quests{background:var(--lb-surface-solid);border-radius:var(--lb-r-3);padding:8px 12px;box-shadow:var(--lb-shadow-1);border:1px solid var(--lb-line)}
+.lb-play-q-head{display:flex;align-items:center;justify-content:space-between;min-height:32px;font-size:15px;font-weight:800}
+.lb-play-q-n{font-size:13px;font-weight:700;color:var(--lb-ink-3)}
+button.lb-play-q{position:relative;display:flex;align-items:center;gap:10px;width:100%;min-height:48px;padding:4px 2px;border:0;border-top:1px solid var(--lb-line-soft);border-radius:0;background:none;box-shadow:none;text-align:left;font-size:15px;font-weight:700;color:var(--lb-ink-1)}
+.lb-play-q .box{flex:none;width:28px;height:28px;border-radius:50%;box-shadow:inset 0 0 0 2px var(--lb-gold-3);display:flex;align-items:center;justify-content:center;font-size:15px;font-weight:900}
+.lb-play-q .t{flex:1;min-width:0}
+.lb-play-q-l{display:block;overflow:hidden;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:1;line-clamp:1}
+.lb-play-q .sub{display:block;font-size:12px;font-weight:600;color:var(--lb-ink-3);line-height:1.3;overflow:hidden;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:1;line-clamp:1}
+.lb-play-q .xp{margin-left:auto;flex:none;font-size:13px;font-weight:800;color:var(--lb-ink-3)}
+button.lb-play-q.done{color:var(--lb-ink-3)}
+.lb-play-q.done .box{background:var(--lb-metal);box-shadow:var(--lb-metal-edge)}
+.lb-play-q.pop .box{animation:lb-play-pop .45s cubic-bezier(.3,1.6,.5,1)}
+.lb-play-q.done .lb-play-q-l{text-decoration:line-through;text-decoration-color:var(--lb-gold-3)}
+.lb-play-q.pending .box{box-shadow:inset 0 0 0 2px var(--lb-gold-2);background:var(--lb-gold-soft)}
+.lb-play-q-empty{margin:4px 2px;font-size:13px;color:var(--lb-ink-3)}
+button.lb-play-q-more{margin-left:auto;margin-right:8px;min-height:44px;padding:0 10px;font-size:13px}
+.lb-play-quests:not(.all) .lb-play-q.extra{display:none}
+.lb-play-chips{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+button.lb-play-chip{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;min-height:52px;padding:4px 12px;border-radius:var(--lb-r-2);background:var(--lb-surface-2);box-shadow:inset 0 0 0 1px var(--lb-line);font-size:13px;font-weight:700;color:var(--lb-ink-3);text-align:left;line-height:1.25;min-width:0}
+.lb-play-chip b{font-size:16px;font-weight:800;color:var(--lb-ink-1)}
+.lb-play-chip-sub{max-width:100%;overflow:hidden;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:1;line-clamp:1}
+button.lb-play-chip.open{background:var(--lb-metal);box-shadow:var(--lb-metal-edge);color:var(--lb-ink-1)}
+.lb-play.lb-play-folded .lb-play-now,.lb-play.lb-play-folded .lb-play-quests{display:none}
+.lb-play-money{margin:0 0 12px}
+.lb-play-money button{width:100%;min-height:52px;font-size:16px}
+.lb-play-sheet{display:flex;flex-direction:column;gap:10px}
+.lb-play-sheet-line{margin:0;font-weight:700;color:var(--lb-ink-1)}
+/* 아래 기존 칸: 칩을 열 때 그 칸만 보인다(PLAY_PARTS 표시 data-play-sec · 저장 상태 카드는 다시 그려져도 같은 규칙) */
+.lb-play-rest{max-width:520px;margin:0 auto}
+.lb-play-rest:not([data-open=habit]) [data-play-sec=habit],.lb-play-rest:not([data-open=study]) [data-play-sec=study],.lb-play-rest:not([data-open=plan]) [data-play-sec=plan],
+.lb-play-rest:not([data-open=money]) [data-play-sec=money],.lb-play-rest:not([data-open=mood]) [data-play-sec=mood],.lb-play-rest:not([data-open=more]) [data-play-sec=more],
+.lb-play-rest:not([data-open=more]) .save-state-card{display:none!important}
+.lb-play-rest:not([data-open]) #life-today,.lb-play-rest[data-open=money] #life-today{background:none;border:0;box-shadow:none;padding:0;margin:0;min-height:0}
+.lb-play-rest:not([data-open]) #life-today::before,.lb-play-rest[data-open=money] #life-today::before{display:none}
+.lb-play-rest:not([data-open]) .life-status:empty{display:none}
+/* 모든 탭: 상태 점·띠가 머리줄 알약·#status·#op-warn 글을 대신한다(문구는 상태 시트에 그대로). 오늘 탭 첫 화면은 머리줄·"아직 안 쌓은 입력" 줄 대신 HUD */
+body.lb-play-on #session-state,body.lb-play-on #status,body.lb-play-on #op-warn{display:none}
+body.lb-play-home .topbar,body.lb-play-home #pending-stack,body.lb-play-home #lb-band,body.lb-play-home main>footer{display:none}
+body.lb-play-home[data-play-open=more] main>footer{display:flex}
+@media(max-width:1000px){
+  body.lb-play-home .rail .brand{display:none}
+  body.lb-play-home .rail{padding:0;border-bottom:0}
+  body.lb-play-home main{padding-top:10px;padding-bottom:calc(72px + env(safe-area-inset-bottom))}
+}
+@media(max-width:600px){body.lb-play-home main{padding-left:12px;padding-right:12px}}
+@keyframes lb-play-float{0%{transform:translateY(16px);opacity:0}30%{opacity:1}100%{transform:translateY(0);opacity:1}}
+@keyframes lb-play-pop{0%{transform:scale(.6)}100%{transform:scale(1)}}
+@keyframes lb-play-drop{0%{transform:translateY(-28px);opacity:0}100%{transform:translateY(0);opacity:1}}
+@keyframes lb-play-gain{0%{transform:scaleX(0);transform-origin:left}100%{transform:scaleX(1);transform-origin:left}}
+@media(prefers-reduced-motion:reduce){.lb-play *,.lb-play *::before,.lb-play *::after{animation:none!important;transition:none!important}.lb-play-float{display:none}}
+/* ===== 16-2. V20C "손이 가는 오늘" 2: 아침 수락 · 밤 정산 · 오늘 클리어 · Lv 배지 · 습관 칩 · 공모주 칩 · 폴드·PC 2열(시안 V20A AFTER_p360_2·6·7·8 · f884 · pc1280).
+   16-1과 같은 규칙: 토큰만, 글자 12px 이상, 누르는 곳 44px 이상, 움직임 0.6초 안, 움직임 줄이기 = 끔, 넓은 면 진한 금 0. ===== */
+.lb-play-rest:not([data-open=ipo]) [data-play-sec=ipo]{display:none!important}
+.lb-play-chips.seven{grid-template-columns:repeat(4,minmax(0,1fr))}
+button.lb-play-chip.lb-play-chip-ipo{box-shadow:inset 0 0 0 2px var(--lb-metal-line)}
+button.lb-play-lv{padding:0;min-height:44px;min-width:44px;border:0;color:var(--lb-ink-1)}
+.lb-play-sheet-sub{margin:0;font-size:13px;font-weight:600;color:var(--lb-ink-3)}
+.lb-play-sheet-note{margin:0;font-size:12px;color:var(--lb-ink-3)}
+.lb-play-sheet-btns{display:flex;gap:8px;margin-top:4px}
+.lb-play-sheet-btns button{flex:1;min-width:0;min-height:52px;padding:0 10px;font-size:16px;font-weight:800;word-break:keep-all}
+.lb-play-sheet-btns button.primary{flex:1.4;box-shadow:var(--lb-metal-edge),var(--lb-gold-glow)}
+.lb-play-pick-list{display:flex;flex-direction:column}
+button.lb-play-pick{display:flex;align-items:center;gap:10px;width:100%;min-height:52px;padding:4px 2px;border:0;border-top:1px solid var(--lb-line-soft);border-radius:0;background:none;box-shadow:none;text-align:left;font-size:15px;font-weight:700;color:var(--lb-ink-1)}
+.lb-play-pick .box{flex:none;width:28px;height:28px;border-radius:var(--lb-r-1);box-shadow:inset 0 0 0 2px var(--lb-gold-3);display:flex;align-items:center;justify-content:center;font-size:15px;font-weight:900}
+.lb-play-pick.on .box{background:var(--lb-metal);box-shadow:var(--lb-metal-edge)}
+.lb-play-pick .t{flex:1;min-width:0}
+.lb-play-pick .sub{display:block;font-size:12px;font-weight:600;color:var(--lb-ink-3);line-height:1.3;overflow:hidden;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:1;line-clamp:1}
+.lb-play-pick .xp{margin-left:auto;flex:none;font-size:13px;font-weight:800;color:var(--lb-ink-1)}
+.lb-play-pick.fixed{cursor:default}
+.lb-play-tower{display:flex;flex-direction:column;align-items:center;gap:3px;padding:6px 0}
+.lb-play-tower-row{display:flex;gap:3px}
+.lb-play-tower u{display:block;width:34px;height:14px;border-radius:3px;background:var(--lb-gold-soft);box-shadow:inset 0 0 0 1px var(--lb-line);text-decoration:none}
+.lb-play-tower u.on{background:var(--lb-metal);box-shadow:var(--lb-metal-edge)}
+.lb-play-tower-row.today u.on{animation:lb-play-drop .5s cubic-bezier(.3,1.4,.5,1) both}
+.lb-play-settle-rows{margin:0;display:flex;flex-direction:column}
+.lb-play-settle-rows div{display:flex;justify-content:space-between;align-items:center;gap:8px;min-height:40px;border-top:1px solid var(--lb-line-soft);font-size:15px}
+.lb-play-settle-rows dt{font-weight:800}
+.lb-play-settle-rows dd{margin:0;font-weight:700;text-align:right;overflow-wrap:anywhere}
+input.lb-play-tomorrow{width:100%;min-height:48px;font-size:15px;border-radius:var(--lb-r-2)}
+dialog.lb-sheet.lb-play-dlg-clear{background:repeating-conic-gradient(from 0deg at 50% 22%,var(--lb-gold-soft) 0deg 10deg,var(--lb-surface-solid) 10deg 20deg)}
+.lb-play-clear{align-items:center;text-align:center}
+.lb-play-medal{width:96px;height:96px;border-radius:50%;background:var(--lb-metal);box-shadow:var(--lb-metal-edge),var(--lb-gold-glow);display:flex;align-items:center;justify-content:center;font-size:48px;color:var(--lb-ink-1);animation:lb-play-pop .45s cubic-bezier(.3,1.6,.5,1)}
+.lb-play-clear-h{margin:0;font-size:28px;font-weight:900;color:var(--lb-ink-1)}
+.lb-play-clear-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;width:100%}
+.lb-play-clear-stats div{display:flex;flex-direction:column;align-items:center;padding:10px 4px;border-radius:var(--lb-r-2);background:var(--lb-surface-solid);box-shadow:inset 0 0 0 1px var(--lb-line)}
+.lb-play-clear-stats strong{font-size:24px;font-weight:900}
+.lb-play-clear-stats span{font-size:12px;font-weight:700;color:var(--lb-ink-3)}
+.lb-play-badges{display:flex;flex-wrap:wrap;gap:6px;justify-content:center}
+.lb-play-combo{display:inline-flex;align-items:center;min-height:32px;padding:0 12px;border-radius:var(--lb-r-full);background:var(--lb-ink-1);color:var(--lb-surface-solid);font-size:13px;font-weight:800}
+.lb-play-levels{display:flex;flex-direction:column;gap:10px}
+.lb-play-lvrow{display:flex;flex-direction:column;gap:4px}
+.lb-play-lvrow .lb-play-lvbar{flex:none}
+.lb-play-lvhead{display:flex;justify-content:space-between;align-items:baseline;gap:8px;font-size:15px}
+.lb-play-lvhead .sub{font-size:12px;font-weight:600;color:var(--lb-ink-3)}
+.lb-play-lvrow.top .lb-play-lvhead strong::after{content:" ★";color:var(--lb-ink-1)}
+.lb-play-level-part h3{margin:4px 0 6px;font-size:15px}
+.lb-play-habits{display:flex;flex-direction:column;gap:6px;margin:0 0 12px;padding:10px 12px;background:var(--lb-surface-solid);border-radius:var(--lb-r-3);border:1px solid var(--lb-line);box-shadow:var(--lb-shadow-1)}
+.lb-play-hb-h{margin:4px 2px 0;font-size:13px;font-weight:800;color:var(--lb-ink-3)}
+.lb-play-hb-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.lb-play-habits:not(.later-open) .lb-play-hb-grid.later{display:none}
+.lb-play-hb-cell{display:flex;min-width:0}
+button.lb-play-hb{flex:1;min-width:0;min-height:56px;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;padding:4px 10px;border-radius:var(--lb-r-2) 0 0 var(--lb-r-2);background:var(--lb-surface-2);box-shadow:inset 0 0 0 1px var(--lb-line);text-align:left;font-size:12px;font-weight:700;color:var(--lb-ink-3);line-height:1.25}
+button.lb-play-hb b{max-width:100%;font-size:15px;font-weight:800;color:var(--lb-ink-1);overflow:hidden;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:1;line-clamp:1}
+button.lb-play-hb.done{background:var(--lb-gold-soft)}
+button.lb-play-hb-more{flex:none;min-width:44px;width:44px;min-height:56px;padding:0;border-radius:0 var(--lb-r-2) var(--lb-r-2) 0;background:var(--lb-surface-2);box-shadow:inset 0 0 0 1px var(--lb-line);font-size:16px;color:var(--lb-ink-3)}
+button.lb-play-hb-toggle{min-height:44px;font-size:13px}
+@media(max-width:600px){.lb-play-hb-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.lb-play-side-tower{background:var(--lb-surface-solid);border-radius:var(--lb-r-3);padding:10px 14px;border:1px solid var(--lb-line);box-shadow:var(--lb-shadow-1)}
+.lb-play-side-head{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.lb-play-side-head h3{margin:0;font-size:16px}
+button.lb-play-side-go{min-height:44px;padding:0 12px;font-size:13px}
+@media(min-width:840px){
+  body.lb-play-two #view-content{display:grid;grid-template-columns:minmax(380px,480px) minmax(0,1fr);column-gap:16px;align-items:start}
+  body.lb-play-two #play-today{grid-column:1;grid-row:1;max-width:none;margin:0 0 10px}
+  body.lb-play-two #play-rest{grid-column:1;grid-row:2;max-width:none;margin:0}
+  body.lb-play-two #play-side{grid-column:2;grid-row:1 / span 2;display:flex;flex-direction:column;gap:12px;min-width:0}
+  body.lb-play-two #play-side>.panel{margin:0}
+}
+/* 기록 탭(DESIGN H): 맨 위 저장 상태 카드·기록 방식 줄은 점·띠가 대신한다(정상·안내 = 점 + 상태 시트, 문제 = 띠 + [자세히] = 같은 카드). 저장할 수 없음(blocked) 줄은 그대로 */
+body.lb-play-on.lb-play-rec #view-content>.save-state-card,body.lb-play-on.lb-play-rec #view-content>.write-mode.ok,body.lb-play-on.lb-play-rec #view-content>.write-mode.draft{display:none}
+@media(prefers-reduced-motion:reduce){.lb-play-dlg *,.lb-play-side *,.lb-play-habits *{animation:none!important;transition:none!important}}
 
 /* ===== 17. 계획표·남은 시간 (B43, life-plan) + 오늘 화면 안내 칩: 새 색 없음 — 토큰만 ===== */
 .life-notes,.life-notes-chip{margin:0;border-radius:var(--lb-r-full);background:var(--lb-heat-0);color:var(--lb-ink-3);font-size:var(--lb-caption)}

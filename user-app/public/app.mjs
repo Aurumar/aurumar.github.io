@@ -335,7 +335,7 @@ function row(title,detail,action){return add(el('div',null,'row'),add(el('div',n
 function metric(label,value,foot){return add(el('article',null,'metric-card'),el('div',label,'metric-label'),el('div',value,'metric-value'),el('div',foot||'','metric-foot'));}
 function domainName(code){return whole.domains.find(d=>d.code===code)?.name||'미분류';}
 function money(value,currency=whole.finance.currency){return value===null||value===undefined?'모름':value.replace(/\B(?=(\d{3})+(?!\d))/g,',')+(currency==='KRW'?'원':' '+(currency||''));}
-function status(message,error=false){$('status').textContent=message;$('status').dataset.error=String(error);}
+function status(message,error=false){$('status').textContent=message;$('status').dataset.error=String(error);if(typeof paintPlayStatus==='function')paintPlayStatus();}
 // V6F (MAN2 5): 한 화면에만 맞는 안내(예: 명세서 칸 짝 기억)는 그 화면을 떠나면 지운다. 그 사이 다른 안내로 바뀌었으면 그대로 둔다.
 let screenNote=null;
 function screenStatus(message){status(message);screenNote=message;}
@@ -616,6 +616,76 @@ function homeCal(root){if(!lifePlan||!uiKit)return;const ctx={...lifeCtx(),sheet
 // V18A_DAY_NAV: 오늘 탭 맨 위 ◀ 날짜 ▶ 막대(life-ui renderDayNav). 보는 날 = 위 달력의 고른 날(homeCalSt.date → homeDayPicked)과 같은 값 하나(새 상태·새 기록 0, 메모리뿐 → 다시 열면 오늘).
 // 옮기면 날짜 칸을 직접 누른 것과 같다(nav=false = 아래 카드도 그날). 돌려주는 값 = 보는 날(오늘이면 null). 지난 날 공부는 공부 탭의 그 날짜 카드로 간다(openStudyDay).
 let dayNavSt=null;
+// ---- V20B_PLAY_IMPL "손이 가는 오늘"(play-today.mjs): 오늘 탭 맨 위 한 화면 = HUD · 지금 할 일 · 오늘 퀘스트 · 구역 칩. 그 아래 기존 칸(renderHome 그대로)은
+// 칩을 열 때만 보인다(접기만, 지우는 칸 0). 단추는 아래 기존 단추를 그대로 누른다(같은 쓰기 길). 상태 점·띠는 모든 탭 공통. 못 불러오면 예전 화면 그대로.
+let playMod=null,playSt=null;
+import('./play-today.mjs').then(m=>{playMod=m;playSt=m.createPlayState();if(!$('workspace').hidden)void render();}).catch(()=>{playMod=null;});
+function playTone(){
+ if(!playMod)return null;
+ const s=$('status'),save=saveState(),box=lifeSt?.ports?.box??null,failed=box?.status?.().failed??null;let ops=null;try{ops=opWarnLine(finOps());}catch{ops=null;}
+ const backup=mdProfile&&mdSurface==='APP_SHELL'&&typeof lifeUi?.backupDue==='function'&&lifeUi.backupDue(lifeUi.readBackupMark(globalThis.localStorage),kstDay())?lifeUi.BACKUP_DUE_TEXT:false;
+ return playMod.statusTone({save:{...save,problem:problem?'마지막 작업 실패: '+(holdGuidance(problem.code)??'처리하지 못했어요'):null},canWrite:!mdProfile||mdReady||mdAutoOK()||mdDraftReady,statusError:s?.dataset.error==='true'&&s.textContent?s.textContent:null,
+  opWarn:ops,signedOut:Boolean(mdSignedOut),persistent:lifeSt?.ports?.persistent??null,boxError:failed?box.ERROR_TEXT?.[failed]??box.TEXT?.failed??null:null,backupDue:backup});
+}
+function playHome(root){
+ if(!playMod||!playSt||!lifeUi?.playView||!lifeSt?.flowState||homeDayPicked()||(mdProfile&&!mdUnlocked))return null;
+ let v;try{v=lifeUi.playView(lifeCtx(),lifeSt);}catch{return null;}
+ const P=playMod,day=v.date,dow=new Date(Date.parse(day+'T12:00:00Z')).getUTCDay();
+ let rows=[];try{rows=planTodayMod?.todayPlanModel({life:shownWhole().life??null,study:whole.study??null,date:day,today:day,timer:lifeSt.timer??null,draft:lifeSt.studyCard?.status==='LOCAL_DRAFT'?lifeSt.studyCard.card:null,marks:lifePlan?.readPlanMarks?.(globalThis.localStorage,day)??null})?.rows??[];}catch{rows=[];}
+ const blk=P.blockOfHm(v.hm),next=rows.find(r=>r.canFocus&&r.block===blk)??rows.find(r=>r.canFocus)??null;
+ const study=!studyOn()?null:next?{sub:next.name+(next.showTitle?' · '+next.title:'')+' · 30분이면 벽돌 1장',target:P.planTarget(next.id)}:v.subject?{sub:v.subject.name+' · 30분이면 벽돌 1장',target:P.PLAY_TARGETS.focus}:null;
+ const H=Object.fromEntries(v.habits.map(h=>[h.id,h])),ht=id=>H[id]?P.habitTarget(id,H[id].kind,{meal:H[id].meal,minutes:H[id].target}):null;
+ const quests=P.questRows({hm:v.hm,daily:v.daily,plan:rows,diary:v.diary,weekReview:(()=>{try{return Boolean(weekReviewMod?.renderWeekReviewEntry(lifeCtx()));}catch{return false;}})(),myQuest:v.myQuest,yesterday:v.yesterday,habitTarget:ht,studyTarget:study?.target});
+ const tone=playTone(),g=P.habitGroups(v.habits,v.hm);
+ const now=P.pickNow({hm:v.hm,timer:v.timer,bandBad:tone.band?.tone==='bad'?tone.band:null,habits:H,restDay:v.restDay,bricks:v.bricks,goalBricks:v.goalBricks,study,quests:quests.all});
+ const chipSub={habit:g.now.slice(0,2).map(h=>h.name).join(' · ')||'오늘 습관',study:'벽돌 · 복습',plan:next?'다음: '+next.name:'계획 · 달력',money:'빠른 지출 · 금고',mood:'한 줄 남기기',more:'한눈 · 저장 상태'};
+ const play=P.renderPlayToday(document,root,playSt,{date:day,dateText:Number(day.slice(5,7))+'/'+Number(day.slice(8))+' '+'일월화수목금토'[dow],hm:v.hm,timeText:(v.hm<'12:00'?'오전 ':'오후 ')+v.hm,level:v.level,streak:v.streak,xp:v.xp,goal:v.goal,
+  bricks:v.bricks,goalBricks:v.goalBricks,pending:pendingStackTotal(),tone,now,quests,chipSub,week:v.week,habitChips:g,wide:playWide()},{status:openPlayStatus,dayNav:playDayNav,stack:playStack,settle:openPlaySettle,level:openPlayLevel,habit:openPlayHabit,tower:()=>navigate('PROGRESS')});
+ if(whole.fin)add(play.rest,add(el('div',null,'lb-play-money'),button('빠른 지출',()=>openQuickExpense(whole.fin),'primary')));   // 돈 칩 맨 위(오늘 요약 줄 [빠른 지출]과 같은 시트)
+ playLoopAfter({...v,dateText:Number(day.slice(5,7))+'월 '+Number(day.slice(8))+'일 ('+'일월화수목금토'[dow]+')'},quests);   // V20C: 아침 수락 · 오늘 클리어 · 습관 자세히 시트 새로 고침(그린 뒤)
+ return play;
+}
+// HUD [쌓기 n] = "아직 안 쌓은 입력" 줄의 [지금 쌓기]와 같은 단추(없으면 오늘 카드 [오늘 쌓기]).
+function playStack(){(document.querySelector('#pending-stack:not([hidden]) .pending-stack-btn')??document.querySelector('#play-rest .life-stack-btn'))?.click();}
+// HUD 날짜 = 기존 날짜 넘기기 막대(renderDayNav)를 시트로. 고르면 닫고 그날로(homeDayNav와 같은 값).
+function playDayNav(){
+ if(!lifeUi?.renderDayNav||!lifePlan||!lifeSt?.flowState||!towerSheet)return;
+ const ctx=lifeCtx();homeCalSt??=lifePlan.createHomeCalState(ctx.storage);dayNavSt??=lifeUi.createDayNavState();let dlg=null;
+ const body=el('div',null,'lb-play-daynav');lifeUi.renderDayNav(body,ctx,dayNavSt,{date:homeDayPicked(),go:d=>{dlg?.close();homeCalSt.date=d;homeCalSt.month=null;homeCalSt.nav=false;homeCalSt.year=null;void render();}});
+ dlg=towerSheet('날짜 바꾸기',body);
+}
+// 상태 시트: 예전 머리줄 문구 · 알림 · 띠 목록 · 저장 상태 카드(기술 정보) · [저장 후 종료](같은 단추) · 연결 · 장치.
+function openPlayStatus(){
+ if(!towerSheet)return;
+ const t=playTone(),s=$('status'),exit=$('save-exit'),body=el('div',null,'lb-play-sheet');let dlg=null;
+ add(body,el('p',sessionLabel(),'lb-play-sheet-line'));
+ if(s?.textContent)add(body,el('p',s.textContent,'notice'+(s.dataset.error==='true'?' error':'')));
+ for(const b of t?.bands??[])if(b.text!==s?.textContent)add(body,el('p',b.text,'lb-play-band '+b.tone));
+ for(const n of t?.notes??[])add(body,el('p',n.text,'notice lb-play-sheet-note'));
+ add(body,saveStateCard());
+ const row=el('div',null,'button-row');
+ if(exit&&!exit.hidden)add(row,button(exit.textContent,()=>{dlg?.close();exit.click();},'secondary'));
+ const dev=button('연결 · 장치',()=>{dlg?.close();navigate('DEVICES');},'secondary');dev.dataset.navOnly='1';add(body,add(row,dev));
+ body.addEventListener('click',e=>{if(e.target?.closest?.('.nav-link'))dlg?.close();});
+ dlg=towerSheet('저장 · 동기화 상태',body);
+}
+// 모든 탭: 머리줄 알약·#status·#op-warn 대신 점 하나(정상) 또는 띠(문제, 숨기지 않음). 오늘 탭(첫 화면)은 HUD 점·띠를 쓰고 머리줄·상표 줄·"아직 안 쌓은 입력" 줄을 숨긴다(CSS).
+function paintPlayStatus(){
+ try{
+  if(!playMod)return;const tools=document.querySelector('.header-tools'),s=$('status'),body=document.body;if(!tools||!s||!body)return;
+  const t=playTone();if(!t)return;
+  body.classList.add('lb-play-on');body.classList.toggle('lb-play-home',view==='HOME'&&Boolean($('play-today')));body.classList.toggle('lb-play-two',view==='HOME'&&Boolean($('play-side')));body.classList.toggle('lb-play-rec',view==='ACTIONS');   // V20C: 폴드·PC 2열 · 기록 탭 맨 위 기술 문구 = 점·띠(DESIGN H)
+  let dot=$('lb-dot');if(!dot){dot=button('',openPlayStatus,'lb-play-dot');dot.id='lb-dot';dot.setAttribute('aria-haspopup','dialog');dot.dataset.navOnly='1';tools.prepend(dot);}
+  dot.className='lb-play-dot '+t.dot;dot.dataset.tone=t.dot;dot.setAttribute('aria-label',playMod.PLAY_TEXT.dot[t.dot]);
+  let band=$('lb-band');
+  if(!t.band||$('workspace').hidden){if(band)band.hidden=true;return;}
+  if(!band){band=el('div',null,'lb-play-band');band.id='lb-band';band.setAttribute('role','alert');}
+  if(s.nextElementSibling!==band)s.after(band);
+  band.className='lb-play-band lb-play-band-top '+t.band.tone;band.dataset.key=t.band.key;
+  const go=button(playMod.PLAY_TEXT.bandGo,openPlayStatus,'secondary');go.dataset.navOnly='1';
+  band.replaceChildren(add(el('p'),el('strong',t.band.text),t.more?playMod.PLAY_TEXT.bandMore(t.more):null),go);band.hidden=false;
+ }catch{/* 점·띠만 안 바뀐다 */}
+}
 function homeDayNav(root){if(!lifeUi?.renderDayNav||!lifePlan||!lifeSt?.flowState)return null;const ctx=lifeCtx();homeCalSt??=lifePlan.createHomeCalState(ctx.storage);dayNavSt??=lifeUi.createDayNavState();const day=homeDayPicked();lifeUi.renderDayNav(root,ctx,dayNavSt,{date:day,go:d=>{homeCalSt.date=d;homeCalSt.month=null;homeCalSt.nav=false;homeCalSt.year=null;void render();}});return day;}
 function openStudyDay(d){if(!studyOn()||!studySt)return;studySt.date=d;studySt.form=null;studySt.reviewForm=null;studySt.notices=[];studySt.message=null;navigate('STUDY');}
 // V19A_HABIT_NAV_IPO_TOGGLE (소유자 "왼쪽을 누르면 모든 페이지가 그 전날로"): 보는 날 = 앱 전체에서 하나 = 위 homeDayPicked(오늘이면 null, 메모리뿐 → 다시 열면 오늘, 자정이 지나면 homeCalDay가 오늘로).
@@ -1056,7 +1126,78 @@ function glancePanel(){
   {view:'STUDY',label:'공부',line:()=>studyOn()?studyUi.studyHomeLine(hltCtx(),studySt):null},
  ],navigate);
 }
+// ---- V20C_PLAY_LOOP "손이 가는 오늘" 2(play-today): 아침 퀘스트 수락 카드 · 밤 정산 시트(+ 내일 첫 할 일 한 줄) · 오늘 클리어 · Lv 배지 시트 · 습관 칩 자세히 시트 · 폴드·PC 2열.
+// 쓰기는 기존 길만: [받기]·내일 한 줄 = plan-today acceptPlanOffer·putPlanLine(기존 commitPlan → PLAN_DAY 1개 = 연산 1), [쌓고 마감] = HUD [쌓기 n]과 같은 기존 쌓기 단추(playStack).
+// 이 기기 설정은 아침 카드를 본 날 하나(life-ui readMorningMark·markMorning, 주간 백업 표시와 같은 종류 · 기록 아님 · 실패해도 무시). 시트 안의 캐릭터·습관 칸은 오늘 화면의 그 노드를 빌려 갔다가 닫으면 제자리(같은 핸들러).
+const PLAY_WIDE_MQ='(min-width: 840px)';
+let playLoopV=null,playMorningOpen=false,playHabitOpen=null,playWideMq=null;
+function playWide(){
+ if(!playWideMq&&typeof globalThis.matchMedia==='function'){playWideMq=globalThis.matchMedia(PLAY_WIDE_MQ);playWideMq.addEventListener?.('change',()=>{if(view==='HOME'&&!$('workspace').hidden)void render();});}   // 폴드를 펴고 접으면 다시 그림
+ return Boolean(playWideMq?.matches);
+}
+const playPlanCtx=()=>({...lifeCtx(),sheet:towerSheet});
+const playPlanError=code=>lifePlan?.planErrorText?.(code)??String(code);
+async function playAfterBusy(fn){for(let i=0;i<300&&busy;i++)await new Promise(ok=>setTimeout(ok,50));if(!busy&&!ended)fn();}   // 앞 작업(perform)이 끝난 뒤 다음 단추(최대 15초, 못 기다리면 안 누름)
+function playBorrow(node){const home=document.createComment('play-borrow');node.replaceWith(home);return ()=>{if(home.isConnected)home.replaceWith(node);};}
+function playTitleNode(v){try{return lifeCtx().achvTitle?.({doc:document,ach:v.ach,life:whole.life??null,money:moneyFacts(whole.fin??null,v.date),storage:globalThis.localStorage})?.node??null;}catch{return null;}}
+function playDialog(title,body,...cls){const dlg=towerSheet(title,body);dlg?.classList?.add('lb-play-dlg',...cls);return dlg;}
+// 첫 화면을 그린 뒤(나머지 칸까지 다 그린 다음 차례): 오늘 클리어(다 끝낸 순간 1번) → 아니면 아침 카드(그날 처음 1번) · 열린 습관 자세히 시트는 새 칸으로 바꿔 끼움.
+function playLoopAfter(v,quests){
+ playLoopV={...v,quests};
+ setTimeout(()=>{
+  if(playHabitOpen){const n=document.querySelector('#play-rest .life-habit[data-habit-id="'+playHabitOpen.id+'"]');if(n&&n!==playHabitOpen.cell){playHabitOpen.back=playBorrow(n);playHabitOpen.body.replaceChildren(n);playHabitOpen.cell=n;}}
+  if(!playMod||view!=='HOME'||!$('play-today'))return;
+  const fin=quests.rows.filter(r=>r.state==='done'||r.state==='pending').length;   // 끝낸 것 = 쌓은 것 + 쌓기 전 미리보기로 끝난 것(퀘스트 줄 ✓와 같은 값)
+  if(playMod.clearMoment(playSt,{date:v.date,done:fin,total:quests.rows.length}))openPlayClear();
+  else playMorningMaybe(v);
+ },0);
+}
+function playMorningMaybe(v){
+ if(playMorningOpen||!planTodayMod?.morningPlanOffer||!lifeUi?.readMorningMark||!towerSheet||document.querySelector('dialog[open]'))return;
+ const mark=lifeUi.readMorningMark(globalThis.localStorage);if(mark===v.date)return;
+ let offer=null;try{const marks=d=>lifePlan?.readPlanMarks?.(globalThis.localStorage,d)??null;offer=planTodayMod.morningPlanOffer({life:shownWhole().life??null,study:whole.study??null,today:v.date,marks:marks(v.date),ydayMarks:marks(shifted(v.date,-1))});}catch{return;}
+ const rows=playMod.morningRows(offer,v.daily);
+ if(!playMod.morningShow({hm:v.hm,mark,date:v.date,rows}))return;
+ let dlg=null;playMorningOpen=true;
+ const body=playMod.renderMorning(document,{rows},{accept:picks=>{dlg?.close();const r=planTodayMod.acceptPlanOffer(playPlanCtx(),v.date,picks);if(r.code)status(playPlanError(r.code),true);},later:()=>dlg?.close()});
+ dlg=playDialog(playMod.PLAY_LOOP_TEXT.morning,body,'lb-play-dlg-morning');
+ dlg?.addEventListener('close',()=>{playMorningOpen=false;lifeUi.markMorning(v.date,globalThis.localStorage);});   // 받기·나중에·닫기 모두 = 그날 다시 안 뜸(이 기기)
+}
+function openPlaySettle(){
+ const v=playLoopV;if(!v||!towerSheet)return;
+ let dlg=null;
+ const body=playMod.renderSettle(document,v,{finish:line=>{
+   const r=line?planTodayMod?.putPlanLine?.(playPlanCtx(),shifted(v.date,1),{subjectId:v.subject?.id??null,title:line,block:'M'})??null:null;   // 비우면 쓰기 0 · 쓰면 내일 PLAN_DAY 줄 1개
+   if(r?.code)return playPlanError(r.code);
+   dlg?.close();
+   void playAfterBusy(playStack);   // 계획 저장(기존 작업 잠금)이 끝난 뒤 기존 쌓기(HUD [쌓기 n]과 같은 단추)
+   return null;
+  },later:()=>dlg?.close()});
+ dlg=playDialog(playMod.PLAY_LOOP_TEXT.settle,body,'lb-play-dlg-settle');
+}
+function openPlayClear(){
+ const v=playLoopV;if(!v||!towerSheet)return;
+ let dlg=null;
+ const body=playMod.renderClear(document,{total:v.quests.total,streak:v.streak,xp:v.xp,bricks:v.bricks,title:playTitleNode(v),combos:v.combos},{settle:()=>{dlg?.close();openPlaySettle();},close:()=>dlg?.close()});
+ dlg=playDialog(playMod.PLAY_LOOP_TEXT.clear,body,'lb-play-dlg-clear');
+}
+function openPlayLevel(){
+ const v=playLoopV;if(!v||!towerSheet)return;
+ const ch=document.querySelector('#play-rest #today-char'),back=ch?playBorrow(ch):null;
+ let dlg=null;
+ const body=playMod.renderLevel(document,{levels:v.levels,title:playTitleNode(v),char:ch},{tower:()=>{dlg?.close();navigate('PROGRESS');}});
+ dlg=playDialog(playMod.PLAY_LOOP_TEXT.level,body,'lb-play-dlg-level');
+ dlg?.addEventListener('close',()=>back?.());
+}
+function openPlayHabit(id){
+ const cell=document.querySelector('#play-rest .life-habit[data-habit-id="'+id+'"]');if(!cell||!towerSheet)return;
+ const body=el('div',null,'lb-play-sheet lb-play-hb-sheet'),name=playLoopV?.habits?.find(h=>h.id===id)?.name??'습관';
+ playHabitOpen={id,cell,body,back:playBorrow(cell)};add(body,cell);
+ const dlg=playDialog(name+' · '+playMod.PLAY_LOOP_TEXT.hbMore,body,'lb-play-dlg-habit');
+ dlg?.addEventListener('close',()=>{const o=playHabitOpen;playHabitOpen=null;o?.back?.();});
+}
 function renderHome(root){
+ const play=playHome(root);if(play)root=play.rest;
  const h=whole.home,p=whole.progress,state=saveState(),next=nextAction(),alert=state.tone==='alert';
  if(alert)add(root,saveStateCard(state));
  const navDay=homeDayNav(root);   // V18A_DAY_NAV: 맨 위 ◀ 날짜 ▶ + 지난 날 띠
@@ -1093,6 +1234,7 @@ function renderHome(root){
  const upcoming=section('다가오는 일정','앞으로 90일 중 가까운 10개'),upc=ipoShownList(h.upcoming);for(const e of upc)add(upcoming,row(e.title,e.date+(e.time?' '+e.time:' · 종일'),badge(e.kind)));if(!upc.length)add(upcoming,empty('다가오는 일정이 없습니다.'));add(right,upcoming);
  const plans=section('진행 중인 계획');for(const p of h.activePlans.slice(0,6))add(plans,row(p.data.title,p.data.nextAction||'다음 행동을 정해 보세요.',button('열기',()=>editPlan(p))));if(!h.activePlans.length)add(plans,empty('계획을 추가하고 진행 상태를 정하세요.'));add(right,plans);
  const recent=section('최근 실제 행동');for(const a of h.recentActualActions)add(recent,row(a.title,a.localDate,badge(a.value.outcome)));if(!h.recentActualActions.length)add(recent,empty('첫 행동 기록을 기다립니다.'));add(third,recent);
+ play?.tag();   // V20B_PLAY_IMPL: 위 기존 칸들을 구역 칩에 묶는다(play-today PLAY_PARTS, 접기만)
 }
 let homeOldOpen=false;
 // One compact capture card shared by HOME (next action) and TODAY: outcome → optional restart point → one Save.
@@ -2927,6 +3069,8 @@ function showRecovery(){
 // ---- V10B-5 금빛 농도: 오늘 집중 시간(담은 세션 분 · 오늘 카드 초안 포함, 오늘 카드·벽돌과 같은 기준) → <html data-gold="0~4">. 그리기가 끝날 때마다 적는다(쓰기·저장 0). 잠기면 지운다.
 const goldRenderBase=render;
 render=async function render(){const out=await goldRenderBase();paintGold();return out;};
+// V20B_PLAY_IMPL: 그리기가 끝날 때마다 상태 점·띠를 맞춘다(모든 탭 공통, 쓰기 0).
+const playRenderBase=render;render=async function render(){const out=await playRenderBase();paintPlayStatus();return out;};
 function paintGold(){try{const root=document.documentElement;if(mdSignedOut||!whole||!lifePlan){delete root.dataset.gold;return;}const day=kstDay(),draft=lifeSt?.today===day&&lifeSt.studyCard?.status==='LOCAL_DRAFT'?lifeSt.studyCard.card:null;root.dataset.gold=String(lifePlan.goldLevel(lifePlan.dayFocusMinutes(whole.study??null,day,draft)));}catch{/* 화면 장식이라 실패는 무시 */}}
 // B40: ui-kit.mjs가 쓰는 DOM 헬퍼. 정의는 여기 한 곳.
 export {el,add,button};

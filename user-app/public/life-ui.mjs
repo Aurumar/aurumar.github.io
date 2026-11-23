@@ -4,7 +4,7 @@
 // 공부 벽돌은 기존 공부 모듈(STUDY_DAY)의 세션으로 기록한다(ctx.study 포트).
 import {chip,toggle,sheet,xpBar,ring} from './ui-kit.mjs';
 import {LifeFlow,createLifePorts,saveDefinitions,DEFS_SEALED_TEXT,collectRows,stackDay,STACK_DONE} from './life-flow.mjs';
-import {achieve,atDiaryDay,previewAchieve,habitXpToday,multText,habitBoard} from './life-achieve.mjs';
+import {achieve,atDiaryDay,previewAchieve,habitXpToday,multText,habitBoard,XP} from './life-achieve.mjs';
 import {todayQuestLine} from './life-quest.mjs';
 import {timerElapsedMin,timerRecordMin,liveTick,cardMinutes,countedMinutes} from './study-stage.mjs';
 import {DAILY_CHARS,dailyCharOf,dailyLineText,todayMinutes as studyTodayMinutes,lifetimeMinutes,stageOf,AVATAR_ART_READY,hmText as stageHm} from './study-stage.mjs';   // V6F: 오늘 탭의 오늘의 캐릭터
@@ -453,6 +453,36 @@ export function renderLifeToday(root,ctx,st){
   root.append(out);
   return out;
 }
+// V20B_PLAY_IMPL: 오늘 첫 화면(play-today)이 보이는 값. renderLifeToday와 같은 계산(같은 achieve·previewAchieve·todayQuestLine·sumBricks)을 읽기만 한다(쓰기 0).
+export function playView(ctx,st){
+  const whole=ctx.getWhole(),life=whole.life??{habits:[],days:[],subjects:[],exams:null},defs=lifeDefs(life),fs=st.flowState,date=st.today;
+  const card=fs.status==='LOCAL_DRAFT'?overlayDay(stackedDay(ctx,date),fs):fs.card,money=ctx.money?.(date)??null;
+  const ach=atDiaryDay(achieve({life:whole.life??null,study:whole.study??null,fin:whole.fin??null,today:date,money}),diaryOpenDate(ctx.now()));
+  const dirty=fs.status==='LOCAL_DRAFT',studyDirty=st.studyCard?.status==='LOCAL_DRAFT';
+  const preview=(dirty||studyDirty)?previewAchieve({life:whole.life??null,study:whole.study??null,today:date,card:dirty?card:null,studyCard:studyDirty?st.studyCard.card:null,money}):null;
+  const line=todayQuestLine(ach,preview),now=preview??ach;
+  const daily=line.items.map(q=>{const d=(now.todayDay.daily??[]).find(x=>x.id===q.id)??{};return {...q,value:d.value??null,target:d.target??null,habitId:d.habitId??null};});
+  const habits=defs.habits.map(h=>{const e=card.habits?.[h.id]??null;return {id:h.id,name:h.name,kind:h.kind,target:h.kind==='TIME'?h.target?.time??null:h.kind==='DURATION'?h.target?.minutes??null:h.target?.count??null,
+    done:entryDone(h,e)||entryExcused(h,e),at:e?.at??null,hidden:Boolean(h.hidden),meal:isMealHabit(h),xp:(()=>{const n=habitXpToday(now,h.id);return Number.isFinite(n)&&n>0?'+'+n+' XP':null;})()};});
+  const t=st.timer,ts=t?defs.subjects.find(s=>s.id===t.subjectId)??null:null,sub=defs.subjects.find(s=>s.id===st.subjectId&&!s.hidden)??defs.subjects.find(s=>!s.hidden)??null;
+  return {date,hm:hhmmFromIso(ctx.now()),ach,preview,xp:now.todayXp,goal:ach.goalXp,streak:ach.streak.days,level:ach.levels[ach.topArea]?.level??1,
+    bricks:sumBricks(todayMinutes(st,whole,date)).bricks,goalBricks:ach.goalBricks,daily,habits,restDay:['REST','DETOX'].includes(card.dayType),dayType:card.dayType??null,
+    timer:t?{name:ts?.name??'공부',startHm:hhmmFromIso(t.startIso),min:timerElapsedMin(t.startIso,t.endIso??ctx.now())}:null,subject:sub?{id:sub.id,name:sub.name}:null,
+    diary:st.diary?{open:Boolean(st.diary.open),status:st.diary.status??null}:null,yesterday:(st.pending??[]).length>0,
+    myQuest:(()=>{const h=defs.habits.find(x=>x.id==='uq-1'&&!x.hidden);if(!h)return null;const e=card.habits?.[h.id]??null;return {name:h.name,done:entryDone(h,e),value:weekCount(h.id,date,life.days,card),target:h.target?.count??null};})(),
+    persistent:st.ports?.persistent??null,...playLoopView(now,ach)};
+}
+// V20C_PLAY_LOOP: 정산 시트·오늘 클리어·나의 탑·Lv 배지 시트가 보이는 값. 모두 위 achieve·previewAchieve가 이미 낸 값(새 계산 0): 습관 = 그 날 보이는 습관 완료/전체(B42 visibleDone),
+// 연속 배수 = multText(mult10), 콤보 = 그 날 B42 콤보 표시(morning·studyRoutine·perfect)와 XP 표의 콤보 점수, 이번 주 벽돌 = 날짜별 bricks, 레벨 = 영역별 levelOf 결과.
+function playLoopView(now,ach){
+  const d=now.todayDay??{},days=now.days??[],week=[];
+  const mon=shiftDay(ach.today,-((new Date(ach.today+'T12:00:00Z').getUTCDay()+6)%7));
+  for(let i=0;i<7;i++){const dt=shiftDay(mon,i),x=days.find(y=>y.date===dt)??null;week.push({date:dt,bricks:x?.bricks??0,today:dt===ach.today,future:dt>ach.today});}
+  const recent=[-2,-1,0].map(n=>{const dt=shiftDay(ach.today,n),x=days.find(y=>y.date===dt)??null;return {date:dt,bricks:x?.bricks??0,today:n===0,future:false};});   // 정산 작은 탑 = 최근 3일(월요일에도 층이 보이게)
+  return {recent,habitsDone:d.visibleDone??0,habitsTotal:d.visibleTotal??0,mult:multText(now.streak?.mult10??10),
+    combos:[d.morning?{key:'morning',label:'아침 콤보',xp:XP.COMBO_MORNING}:null,d.studyRoutine?{key:'study',label:'공부 루틴 콤보',xp:XP.COMBO_STUDY}:null,d.perfect?{key:'perfect',label:'완벽한 하루',xp:XP.COMBO_PERFECT}:null].filter(Boolean),
+    week,levels:Object.entries(ach.levels??{}).map(([area,l])=>({area,name:AREA_TEXT[area]??area,level:l.level,into:l.into,need:l.need,top:area===ach.topArea}))};
+}
 // V6F: 화면 어디서나 보이는 줄의 "지금 쌓기"와 "저장 후 종료"(앱 단추 핸들러)만 부른다. 쌓지 않은 하루 카드를 날짜 순으로 모두 쌓는다
 // (그날 카드 1장씩 = 연산 1씩, 오늘 날짜는 "오늘 쌓기"와 같이 공부 초안을 먼저). 화면 문구는 부른 쪽이 정한다.
 export async function stackPending(ctx,st){
@@ -559,6 +589,10 @@ export function readBackupMark(storage=globalThis.localStorage){
 export function markBackup(date,storage=globalThis.localStorage){
   try{if(!storage)throw new Error('NO_STORAGE');storage.setItem(BACKUP_MARK_KEY,date);memoryBackupMark=null;memoryBackupOwner=null;return true;}catch{memoryBackupMark=date;memoryBackupOwner=storage??null;return false;}
 }
+// V20C_PLAY_LOOP: 아침 퀘스트 카드를 본 날(주간 백업 표시와 같은 종류의 이 기기 화면 설정 · 기록 아님). 읽기·쓰기 실패는 무시(그날 다시 뜰 뿐).
+export const MORNING_MARK_KEY='lb.play.morning';
+export function readMorningMark(storage=globalThis.localStorage){try{const v=storage?.getItem(MORNING_MARK_KEY)??null;return dateKeyOK(v)?v:null;}catch{return null;}}
+export function markMorning(date,storage=globalThis.localStorage){try{if(!storage)return false;storage.setItem(MORNING_MARK_KEY,date);return true;}catch{return false;}}
 // 표시가 없거나, 7일을 넘었거나(7일째는 아직 아님), 오늘보다 뒤면(시계 오류) 알린다.
 export function backupDue(mark,today){return !dateKeyOK(mark)||mark>today||dayNumber(today)-dayNumber(mark)>BACKUP_DUE_DAYS;}
 export function renderBackupCard(root,{document:doc=globalThis.document,today,storage=globalThis.localStorage}){
