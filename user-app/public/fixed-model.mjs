@@ -294,9 +294,9 @@ export function wonShort(n){
   if(eok>0n)out.push(wonText(eok)+'억');if(man>0n)out.push(wonText(man)+'만');if(cheon>0n)out.push(String(cheon)+'천');
   return out.join(' ');
 }
-const wonTail=s=>/[억만천]$/.test(s)?s+' 원':s+'원';
-// "5만 5천 ~ 7만 원" · 같으면 "1만 7천 원" · "9,900원".
-export const rangeText=(a,b)=>BigInt(a)===BigInt(b)?wonTail(wonShort(a)):wonShort(a)+' ~ '+wonTail(wonShort(b));
+// V21A(V19D D5): 한 화면 안에서 "41,890원"과 "8만 5천 ~ 13만 원"이 섞이지 않게 합계 · 묶음 · 줄 · 범위 모두 쉼표 원 단위.
+// "55,000 ~ 70,000원" · 같으면 "17,000원" · "9,900원". (wonShort는 그대로 둠 · 이 화면에서는 쓰지 않음)
+export const rangeText=(a,b)=>BigInt(a)===BigInt(b)?wonText(a)+'원':wonText(a)+' ~ '+wonText(b)+'원';
 // "12월 15일"(올해가 아니고 92일보다 멀면 "2027년 5월 31일").
 export function korDate(d,today){
   const y=d.slice(0,4),m=Number(d.slice(5,7)),day=Number(d.slice(8,10)),far=Math.abs(dayNo(d)-dayNo(today))>92;

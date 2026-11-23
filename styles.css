@@ -4045,3 +4045,8 @@ button.yg-cell-btn:focus-visible{outline:2px solid var(--cal-pick-edge);outline-
   .hc-nav .hc-today-off{display:none}
   .hc-nav .hc-range{font-size:14px}
 }
+/* ===== 58. V21A 작은 고침 (통제탑 2026-11-23): 가져오기 · 연간 계획표 칸 시트의 "이미 같은 내용이 저장돼 있어요" = 안심 안내 상자(초록 안내 토큰 --lb-ok*, 경고 · 오류 색 아님). 색 값 · 새 토큰 0, 금 · 빨강 경고 토큰 0, 움직임 · nowrap 없음, 글자 12px 이상 ===== */
+.import-same{margin:6px 0 0;padding:8px 10px;border:1px solid var(--lb-ok-line);border-left:4px solid var(--lb-ok);border-radius:8px;background:var(--lb-ok-bg);color:var(--lb-ink-1);overflow-wrap:anywhere}
+.import-same p{margin:0}
+.import-same-head{font-weight:700;color:var(--lb-ink-1)}
+.import-same .import-same-line{margin-top:2px;font-variant-numeric:tabular-nums;color:var(--lb-ink-1)}

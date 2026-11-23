@@ -219,12 +219,25 @@ export function loanCloseForm(root,ctx){
 
 // ---- 대출 파일 가져오기 시트 ----
 // 고른 파일을 읽어 미리보기 · 기존 목록과의 차이를 보인다. 검사 실패·바뀐 것 없음이면 저장 단추를 막는다. 저장 = 대출 목록 1장(연산 1).
-export function loanImportState(parsed,raw){
+// V21A: 새로 0·바뀜 0 = 같은 파일이 이미 저장돼 있음 → 오류처럼 읽히지 않게 안내 글(그대로 n건 · 지금 총 잔액 · 마지막 저장 날). 저장 단추는 그대로 막음.
+export const IMPORT_SAME_TEXT='이미 같은 내용이 저장돼 있어요';
+const savedDay=u=>{const t=Date.parse(u??'');return Number.isFinite(t)?new Date(t+9*3600000).toISOString().slice(0,10):null;};   // 기록의 updatedAt → 한국 날짜(없으면 null)
+export function loanImportState(parsed,raw,{today=null}={}){
   if(!parsed)return {ok:false,canSave:false,code:'LOAN_IMPORT_NONE'};
   if(!parsed.ok)return {ok:false,canSave:false,code:parsed.code,text:loanErrorText(parsed.code)??parsed.code};
   const plan=loanImportPlan(raw,parsed.loans);
   if(plan.code)return {ok:false,canSave:false,code:plan.code,text:loanErrorText(plan.code)??plan.code};
-  return {ok:true,loans:parsed.loans,plan,heads:[...(raw?.heads??[])],canSave:plan.canSave};
+  const same=!plan.added&&!plan.changed;
+  let now=null;
+  if(same&&today){const v=loanView(raw??{loans:[]},{today});now={balance:v.status==='OK'?v.total.balance:'0',day:savedDay(raw?.updatedAt)};}
+  return {ok:true,loans:parsed.loans,plan,heads:[...(raw?.heads??[])],canSave:plan.canSave,same,now};
+}
+function sameNode(h,st){
+  const {el,add}=h,box=el('div',null,'import-same loan-import-same');box.setAttribute('role','note');
+  add(box,el('p',IMPORT_SAME_TEXT+' · 그대로 '+st.plan.same+'건','import-same-head'));
+  const tail=[st.now?'지금 총 잔액 '+wonText(st.now.balance)+'원':null,st.now?.day?'마지막 저장 '+st.now.day:null].filter(Boolean);
+  if(tail.length)add(box,el('p',tail.join(' · '),'small import-same-line'));
+  return box;
 }
 export function loanImportPreviewNode(h,st,today){
   const {el,add}=h,box=el('div',null,'loan-import-preview');
@@ -236,7 +249,7 @@ export function loanImportPreviewNode(h,st,today){
   const ul=el('ul',null,'loan-import-rows');
   for(const r of v.loans)add(ul,add(el('li',null,'small'),el('span',r.name+' · '+r.kindText+' · 잔액 '+wonText(r.balance)+'원 · 금리 '+rateText(r.rateBp)+(r.rateExact?'':' ('+LOAN_INEXACT_TEXT+')'))));
   add(box,ul);
-  add(box,el('p',p.canSave?'저장하면 대출 목록 1장으로 저장해요(저장 1번)':'바뀐 것이 없어 저장하지 않아요',p.canSave?'small loan-import-ok':'muted small'));
+  add(box,p.canSave?el('p','저장하면 대출 목록 1장으로 저장해요(저장 1번)','small loan-import-ok'):st.same?sameNode(h,st):el('p','바뀐 것이 없어 저장하지 않아요','muted small'));
   return box;
 }
 // ctx = {h, raw, today, readFile(file) → Promise<ArrayBuffer|Uint8Array>, setSaveEnabled(bool), save({loans, heads}) → Promise}
@@ -251,7 +264,7 @@ export function loanImportForm(root,ctx){
   const pick=async file=>{
     if(!file){st=loanImportState(null,raw);paint();return st;}
     let bytes=null;try{bytes=await ctx.readFile(file);}catch{bytes=null;}
-    st=loanImportState(bytes?parseLoanImport(bytes instanceof Uint8Array?bytes:new Uint8Array(bytes),{name:file.name??null}):{ok:false,code:'LOAN_IMPORT_SHAPE'},raw);paint();return st;
+    st=loanImportState(bytes?parseLoanImport(bytes instanceof Uint8Array?bytes:new Uint8Array(bytes),{name:file.name??null}):{ok:false,code:'LOAN_IMPORT_SHAPE'},raw,{today});paint();return st;
   };
   input.addEventListener('change',()=>{void pick(input.files?.[0]??null);});
   paint();

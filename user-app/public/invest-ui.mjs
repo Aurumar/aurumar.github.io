@@ -11,7 +11,7 @@ export const INVEST_DOOR_TEXT=Object.freeze({
   title:'투자 기록 켜기',
   line:'4기기를 r86 이상으로 올린 뒤 켜기',
   why:'켜기 전에는 이 기기에서 투자 기록을 쓰지 않아요(옛 앱 기기 보호). 다른 기기에서 켜고 기록하면 그 기록을 받는 순간 이 기기도 자동으로 열려요.',
-  ask:'PC·노트북·Fold·iPad 4기기 모두 r86 이상인가요? 켜면 이 기기부터 투자 기록을 쓸 수 있어요.',
+  ask:'PC · 노트북 · Fold · iPad 4기기 모두 r86 이상인가요? 켜면 이 기기부터 투자 기록을 쓸 수 있어요.',
 });
 export const INVEST_DRAFT_NOTE='이 기기에 넣었어요 · 5분 안에 자동으로 쌓여요';
 export const INVEST_BATCH_HINT='이번 달 매수는 한 번에 넣으면 저장 횟수를 아껴요';
@@ -345,7 +345,16 @@ export function importState(parsed,raw){
   if(!parsed.ok)return {ok:false,canSave:false,code:parsed.code,text:investErrorText(parsed.code)??parsed.code};
   const old=(raw?.plans??[]).find(p=>p.id===parsed.planId)??null,diff=old?importDiff(old.data,parsed.plan):null;
   const same=Boolean(diff?.same);
-  return {ok:true,planId:parsed.planId,plan:parsed.plan,preview:parsed.preview,problems:parsed.problems,diff,replace:Boolean(old),heads:old?[...old.heads]:[],same,canSave:!parsed.problems.length&&!same};
+  return {ok:true,planId:parsed.planId,plan:parsed.plan,preview:parsed.preview,problems:parsed.problems,diff,replace:Boolean(old),heads:old?[...old.heads]:[],same,canSave:!parsed.problems.length&&!same,day:same?savedDay(old?.updatedAt):null};
+}
+// V21A: 같은 계획 id · 바뀐 것 없음 = 같은 파일이 이미 저장돼 있음 → 오류처럼 읽히지 않게 안내 글(그대로 종목 n개 · 계획 총액 · 마지막 저장 날). 저장 단추는 그대로 막음.
+export const IMPORT_SAME_TEXT='이미 같은 내용이 저장돼 있어요';
+const savedDay=u=>{const t=Date.parse(u??'');return Number.isFinite(t)?new Date(t+9*3600000).toISOString().slice(0,10):null;};   // 기록의 updatedAt → 한국 날짜(없으면 null)
+function sameNode(h,st){
+  const {el,add}=h,box=el('div',null,'import-same inv-import-same');box.setAttribute('role','note');
+  add(box,el('p',IMPORT_SAME_TEXT+' · 그대로 종목 '+st.preview.items+'개','import-same-head'));
+  add(box,el('p',['지금 계획 총액 '+wonText(st.preview.total)+'원',st.day?'마지막 저장 '+st.day:null].filter(Boolean).join(' · '),'small import-same-line'));
+  return box;
 }
 export function importPreviewNode(h,st){
   const {el,add}=h,box=el('div',null,'inv-import-preview');
@@ -354,7 +363,7 @@ export function importPreviewNode(h,st){
   add(box,el('p','계획 '+st.planId+' · '+st.plan.name,'inv-import-name'),
     el('p','그룹 '+p.groups+' · 종목 '+p.items+' · 총액 '+wonText(p.total)+'원 · 하락 계단 '+p.ladderSteps+'단계 · 기준가 모름 '+p.unknownBase+'종목','small'),
     el('p','회차별 계획: '+p.rounds.map((x,i)=>(i+1)+'회차 '+wonText(x)+'원').join(' · '),'small inv-import-rounds'));
-  if(st.replace)add(box,el('p',st.same?'같은 계획 id · 바뀐 것 없음(저장하지 않아요)':'같은 계획 id를 덮어써요 · 바뀜: 종목 '+st.diff.items+' · 금액 '+st.diff.amounts,'small inv-import-diff'));
+  if(st.replace)add(box,st.same?sameNode(h,st):el('p','같은 계획 id를 덮어써요 · 바뀜: 종목 '+st.diff.items+' · 금액 '+st.diff.amounts,'small inv-import-diff'));
   if(st.problems.length){
     add(box,el('p','계획 점검 '+st.problems.length+'건 · 고치기 전에는 저장할 수 없어요','inv-import-bad'),add(el('ul',null,'inv-warns'),...st.problems.map(x=>warnNode(h,{level:'RED',rule:x.code,text:'위반 · '+x.text}))));
   }else add(box,el('p','계획 점검 6가지 모두 통과','small inv-import-ok'));

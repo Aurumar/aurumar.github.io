@@ -593,7 +593,7 @@ function examLine(h,ctx,st,exams,today){
   return h.add(h.el('div',null,'plan-exam-wrap'),line,st.examsOpen?examRow(h,exams,today):null);
 }
 // here = 이미 지금(오늘·이번 주·이번 달·올해)을 보고 있음 → 되돌아가기 단추를 그리지 않는다(같은 글자가 두 번 보이지 않게, P1A).
-function navRow(h,label,onPrev,onNext,onNow,nowText='오늘',here=false){
+function navRow(h,label,onPrev,onNext,onNow,nowText='오늘로',here=false){   // V21A(D8): 보는 날을 오늘로 = 앱 전체 '오늘로'
   return h.add(h.el('div',null,'plan-nav'),h.button('◀',onPrev,'secondary'),h.el('strong',label,'plan-nav-label'),h.button('▶',onNext,'secondary'),here?null:h.button(nowText,onNow,'secondary'));
 }
 
@@ -601,7 +601,7 @@ function navRow(h,label,onPrev,onNext,onNow,nowText='오늘',here=false){
 function dayView(h,ctx,st,ctxData){
   const {life,ach,today,subjects}=ctxData,date=st.date??=today,sum=daySummary(life,ach,date),timer=date===today?readTimerSubject(ctx):null;
   const out=h.el('section',null,'plan-card plan-day');
-  h.add(out,navRow(h,dateLabel(date)+(date===today?' · 오늘':''),()=>{choosePlanDate(st,'date',shiftDay(date,-1));void ctx.rerender();},()=>{choosePlanDate(st,'date',shiftDay(date,1));void ctx.rerender();},()=>{choosePlanDate(st,'date',today,false);void ctx.rerender();},'오늘',date===today));
+  h.add(out,navRow(h,dateLabel(date)+(date===today?' · 오늘':''),()=>{choosePlanDate(st,'date',shiftDay(date,-1));void ctx.rerender();},()=>{choosePlanDate(st,'date',shiftDay(date,1));void ctx.rerender();},()=>{choosePlanDate(st,'date',today,false);void ctx.rerender();},'오늘로',date===today));
   // P1B: 앱이 ctx.todayPlan을 넘겨 주면 오늘 화면과 같은 "오늘 계획" 카드(plan-today.mjs의 같은 함수)를 그린다. 줄이 곧 계획 vs 실제라 아래 표는 그리지 않는다. 못 받으면 아래 옛 보기.
   const card=ctx.todayPlan?.({date,today})??null;
   if(card){h.add(out,card,h.add(h.el('div',null,'button-row'),h.button('계획 편집',()=>openPlanEditor(ctx,st,date),'secondary')));return out;}

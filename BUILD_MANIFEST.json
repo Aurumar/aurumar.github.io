@@ -378,8 +378,8 @@
     },
     {
       "path": "user-app/public/app.mjs",
-      "sourceSha256": "d123bd7c55524ec7f69a33efccab2c3548d05e72ee0f5931d60e8b00ea932c96",
-      "outputSha256": "d123bd7c55524ec7f69a33efccab2c3548d05e72ee0f5931d60e8b00ea932c96",
+      "sourceSha256": "9c5ba4c829ca6e37a7a7e1200057f6a857be07b4f8db067c140c0f228e227f48",
+      "outputSha256": "9c5ba4c829ca6e37a7a7e1200057f6a857be07b4f8db067c140c0f228e227f48",
       "dependencies": [
         "user-app/public/fin-ledger.mjs",
         "user-app/public/fin-plan.mjs",
@@ -584,8 +584,8 @@
     },
     {
       "path": "user-app/public/fixed-model.mjs",
-      "sourceSha256": "c4ddc3f0deea59583d409e0315743385c63df555da2b0e2b19ae89a0a2710e9f",
-      "outputSha256": "c4ddc3f0deea59583d409e0315743385c63df555da2b0e2b19ae89a0a2710e9f",
+      "sourceSha256": "8473aa14c4d1781c3748849891f8e5ba6db2798553782db77909c3ea12e267c2",
+      "outputSha256": "8473aa14c4d1781c3748849891f8e5ba6db2798553782db77909c3ea12e267c2",
       "dependencies": [],
       "transforms": []
     },
@@ -600,8 +600,8 @@
     },
     {
       "path": "user-app/public/life-plan.mjs",
-      "sourceSha256": "0ca418f9270fb591210d4a954c830fafcd77bbe1cf96db24cf32b9301efa60e4",
-      "outputSha256": "0ca418f9270fb591210d4a954c830fafcd77bbe1cf96db24cf32b9301efa60e4",
+      "sourceSha256": "71e268338e270566bb7e1c9c23beb9843f072945f673c0274ef4bf84146bf31a",
+      "outputSha256": "71e268338e270566bb7e1c9c23beb9843f072945f673c0274ef4bf84146bf31a",
       "dependencies": [
         "user-app/public/life-achieve.mjs",
         "user-app/public/life-rebase.mjs",
@@ -741,8 +741,8 @@
     },
     {
       "path": "user-app/public/hlt-ui.mjs",
-      "sourceSha256": "fc97c9370b1334c2b6b654cc4a01f197ba32ab652be4f67ce3512f1f0fd58a76",
-      "outputSha256": "fc97c9370b1334c2b6b654cc4a01f197ba32ab652be4f67ce3512f1f0fd58a76",
+      "sourceSha256": "3cc1e18c6a7b107badcbae5143368de1f9a79495948dc4d2743c909283fc250b",
+      "outputSha256": "3cc1e18c6a7b107badcbae5143368de1f9a79495948dc4d2743c909283fc250b",
       "dependencies": [
         "user-app/public/hlt-flow.mjs",
         "user-app/public/hlt-projection.mjs",
@@ -752,8 +752,8 @@
     },
     {
       "path": "user-app/public/study-ui.mjs",
-      "sourceSha256": "e6d52d2b11d26218f4e4a7e3f5d022bccd5654cffb1a1b7cc5dc62694d008b59",
-      "outputSha256": "e6d52d2b11d26218f4e4a7e3f5d022bccd5654cffb1a1b7cc5dc62694d008b59",
+      "sourceSha256": "8ce6eec6eb99fe68cc95c11e98d50436b12a7d379003d90f6fa3493fb99d38dd",
+      "outputSha256": "8ce6eec6eb99fe68cc95c11e98d50436b12a7d379003d90f6fa3493fb99d38dd",
       "dependencies": [
         "user-app/public/study-flow.mjs",
         "user-app/public/study-projection.mjs",
@@ -797,8 +797,8 @@
     },
     {
       "path": "user-app/public/event-import.mjs",
-      "sourceSha256": "a4da5e244e7d95a0d3435298b7ced8f3c8f3a3e2b5f0782ab64626f2bb4de003",
-      "outputSha256": "a4da5e244e7d95a0d3435298b7ced8f3c8f3a3e2b5f0782ab64626f2bb4de003",
+      "sourceSha256": "aa331a6d6414ed2f6ed670a9064cff9180c4c703ea6c8059b3cce346c5c88dac",
+      "outputSha256": "aa331a6d6414ed2f6ed670a9064cff9180c4c703ea6c8059b3cce346c5c88dac",
       "dependencies": [
         "user-app/public/life-model.mjs",
         "user-app/public/life-plan.mjs",
@@ -902,8 +902,8 @@
     },
     {
       "path": "user-app/public/life-ui.mjs",
-      "sourceSha256": "26e70a95d1f8d4f4b77cbfa779ca2ba45c4ec88c2a7f770ebd370b8b7e011d6a",
-      "outputSha256": "26e70a95d1f8d4f4b77cbfa779ca2ba45c4ec88c2a7f770ebd370b8b7e011d6a",
+      "sourceSha256": "e9adcdf3fc7a666ec7779aad756eea992977825981f12b89a56a91d6ffd7235c",
+      "outputSha256": "e9adcdf3fc7a666ec7779aad756eea992977825981f12b89a56a91d6ffd7235c",
       "dependencies": [
         "user-app/public/ui-kit.mjs",
         "user-app/public/life-flow.mjs",
@@ -1135,8 +1135,8 @@
     },
     {
       "path": "user-app/public/invest-ui.mjs",
-      "sourceSha256": "4a956ed55c98fbc0f18c97557068b5330fc8e19e92d9d72e821670f36021bb5c",
-      "outputSha256": "4a956ed55c98fbc0f18c97557068b5330fc8e19e92d9d72e821670f36021bb5c",
+      "sourceSha256": "92f20f4dd807adfbbb4e5b186c5a5eca69bf490f2ea1af8ec78e784f48985800",
+      "outputSha256": "92f20f4dd807adfbbb4e5b186c5a5eca69bf490f2ea1af8ec78e784f48985800",
       "dependencies": [
         "user-app/public/invest-model.mjs",
         "user-app/public/fin-ledger.mjs"
@@ -1145,8 +1145,8 @@
     },
     {
       "path": "user-app/public/loan-ui.mjs",
-      "sourceSha256": "4082ba6d13c1d7d8423deb21851152d31d0e7ce338d3e05ec218e4baaf7ff3a3",
-      "outputSha256": "4082ba6d13c1d7d8423deb21851152d31d0e7ce338d3e05ec218e4baaf7ff3a3",
+      "sourceSha256": "5924a7d347acec810cebec338f1922d39cfac77e614c3f2362f074d399d2dd43",
+      "outputSha256": "5924a7d347acec810cebec338f1922d39cfac77e614c3f2362f074d399d2dd43",
       "dependencies": [
         "user-app/public/loan-model.mjs"
       ],
@@ -1154,8 +1154,8 @@
     },
     {
       "path": "user-app/public/asset-ui.mjs",
-      "sourceSha256": "99b2ae0844d63ffc0b15a3d668d0779f834580969baa1f88a3cb54475e323cbc",
-      "outputSha256": "99b2ae0844d63ffc0b15a3d668d0779f834580969baa1f88a3cb54475e323cbc",
+      "sourceSha256": "cf7cdcf2d80c5a55b1cee2057f8acc7832050f237d6853a482fdd0f1c18e81aa",
+      "outputSha256": "cf7cdcf2d80c5a55b1cee2057f8acc7832050f237d6853a482fdd0f1c18e81aa",
       "dependencies": [
         "user-app/public/asset-model.mjs",
         "user-app/public/loan-model.mjs"
@@ -1164,8 +1164,8 @@
     },
     {
       "path": "user-app/public/year-grid-ui.mjs",
-      "sourceSha256": "b7c43d13ac970436b1b0fcccf5c7fc94bd1de21d3e3313e5415a88587ae066a3",
-      "outputSha256": "b7c43d13ac970436b1b0fcccf5c7fc94bd1de21d3e3313e5415a88587ae066a3",
+      "sourceSha256": "69fbe71df2d53ab5311bb46f612d23fc6c4fa8c8d8cb44bd0f6cc2db2543a0de",
+      "outputSha256": "69fbe71df2d53ab5311bb46f612d23fc6c4fa8c8d8cb44bd0f6cc2db2543a0de",
       "dependencies": [
         "user-app/public/year-grid-model.mjs"
       ],
@@ -1173,8 +1173,8 @@
     },
     {
       "path": "user-app/public/fixed-ui.mjs",
-      "sourceSha256": "298f92a274f9f59b3363b15952568e3b368dc82b5990961864ec554141142d71",
-      "outputSha256": "298f92a274f9f59b3363b15952568e3b368dc82b5990961864ec554141142d71",
+      "sourceSha256": "1415be29608df5748e4f4c848bd06a0307c3cfdac7b6bda5626e8d6b57473554",
+      "outputSha256": "1415be29608df5748e4f4c848bd06a0307c3cfdac7b6bda5626e8d6b57473554",
       "dependencies": [
         "user-app/public/fixed-model.mjs"
       ],
@@ -1808,8 +1808,8 @@
     {
       "path": "styles.css",
       "sourcePath": "user-app/public/styles.css",
-      "sourceSha256": "b069596b2329648375517f55839958a7f32f4edf92210b0831b1569a9a5ccfc2",
-      "outputSha256": "b069596b2329648375517f55839958a7f32f4edf92210b0831b1569a9a5ccfc2"
+      "sourceSha256": "b78e0e6ceeb61055edc3c6fd1b27806d1f522eda633656060600affa80e25d0a",
+      "outputSha256": "b78e0e6ceeb61055edc3c6fd1b27806d1f522eda633656060600affa80e25d0a"
     },
     {
       "path": "public-config.json",

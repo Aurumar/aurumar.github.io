@@ -24,8 +24,9 @@ export const YEAR_SHEET_TEXT=Object.freeze({
   hint:'여러 줄로 적을 수 있어요 · '+YEAR_TEXT_MAX+'자 · '+YEAR_LINES_MAX+'줄까지',
   save:'저장',clear:'지우기',
   saveNote:'저장하면 이 사이클 표 1장을 고쳐 써요(저장 1번)',
-  same:'바뀐 것이 없어 저장하지 않아요',
+  same:'이미 같은 내용이 저장돼 있어요',   // V21A: 오류처럼 읽히지 않게(안내 글 · 저장 0은 그대로)
 });
+const savedDay=u=>{const t=Date.parse(u??'');return Number.isFinite(t)?new Date(t+9*3600000).toISOString().slice(0,10):null;};   // 표 기록의 updatedAt → 한국 날짜(없으면 null)
 // 오류 코드 → 화면 글(모르는 YEAR 코드는 "연간 계획표 검사 실패 · 코드").
 const ERROR_TEXT={
   YEAR_DOOR_CLOSED:'연간 계획표가 꺼져 있어요 · 4기기를 r89 이상으로 올린 뒤 켜 주세요',
@@ -39,10 +40,10 @@ export const yearErrorText=code=>ERROR_TEXT[code]??(typeof code==='string'&&(cod
 
 // 벽돌 수 글(0.5장 단위): 3 → "3", 2.5 → "2.5"
 const bricksText=v=>Number.isInteger(v)?String(v):v.toFixed(1);
-// 칸 아래 작은 글. 둘 다 0이면 null.
+// 칸 아래 작은 글. 0인 쪽은 빼고(V21A: "계획 0줄 · 벽돌 10.5장" → "벽돌 10.5장"), 둘 다 0이면 null.
 export function cellStatText(s){
   if(!s||!(s.plans>0||s.bricks>0))return null;
-  return '계획 '+(s.plans??0)+'줄 · 벽돌 '+bricksText(s.bricks??0)+'장';
+  return [s.plans>0?'계획 '+s.plans+'줄':null,s.bricks>0?'벽돌 '+bricksText(s.bricks)+'장':null].filter(Boolean).join(' · ');
 }
 const monthLabel=m=>m.year+'년 '+m.month+'월';
 function navOnly(b){b.dataset.navOnly='1';return b;}
@@ -100,24 +101,28 @@ export function renderYearGrid(ctx){
   return out;
 }
 
-// 칸 고치기 시트 몸통. ctx = {h, month 'YYYY-MM', monthText('2026년 12월'), row, text(지금 글), save(text) → Promise, close()}
-// 저장 = 정리한 글(cleanYearText)이 지금 글과 다를 때만(같으면 안내 한 줄, 저장 0). 지우기 = 빈 글 저장(그 칸이 빠짐). 저장 전에 검사기와 같은 규칙으로 막는다.
+// 칸 고치기 시트 몸통. ctx = {h, month 'YYYY-MM', monthText('2026년 12월'), row, text(지금 글), save(text) → Promise, close(), updatedAt(표 기록, 선택), filled(표에 적힌 칸 수, 선택)}
+// 저장 = 정리한 글(cleanYearText)이 지금 글과 다를 때만(같으면 안내 글, 저장 0). 지우기 = 빈 글 저장(그 칸이 빠짐). 저장 전에 검사기와 같은 규칙으로 막는다.
+// V21A: 같은 글 = 오류 줄이 아니라 안내 상자("이미 같은 내용이 저장돼 있어요 · 그대로 1칸" + 표에 적힌 칸 n개 · 마지막 저장 날).
 export function yearCellForm(ctx){
   const {h,row,text='',save}=ctx,{el,add,button}=h;
   const box=el('div',null,'yg-sheet');box.dataset.row=row;box.dataset.ym=ctx.month;
   const area=el('textarea',null,'yg-sheet-text');area.value=text;area.setAttribute('aria-label',YEAR_SHEET_TEXT.label);area.rows=YEAR_LINES_MAX;area.maxLength=YEAR_TEXT_MAX+YEAR_LINES_MAX*2;
   const count=el('p',null,'muted small yg-sheet-count'),err=el('p',null,'yg-sheet-error');err.hidden=true;err.setAttribute('role','alert');
+  const day=savedDay(ctx.updatedAt),tail=[Number.isInteger(ctx.filled)?'이 표에 적힌 칸 '+ctx.filled+'개':null,day?'마지막 저장 '+day:null].filter(Boolean);
+  const same=add(el('div',null,'import-same yg-sheet-same'),el('p',YEAR_SHEET_TEXT.same+' · '+(cleanYearText(text)?'그대로 1칸':'빈 칸 그대로'),'import-same-head'),tail.length?el('p',tail.join(' · '),'small import-same-line'):null);
+  same.hidden=true;same.setAttribute('role','status');
   const paint=()=>{const t=cleanYearText(area.value);count.textContent=[...t].length+' / '+YEAR_TEXT_MAX+'자 · '+(t?t.split('\n').length:0)+' / '+YEAR_LINES_MAX+'줄';};
   const say=code=>{err.textContent=yearErrorText(code)??'저장하지 못했어요';err.hidden=false;};
   const run=async next=>{
-    err.hidden=true;
-    if(next===cleanYearText(text)){say('YEAR_SAME');return false;}
+    err.hidden=true;same.hidden=true;
+    if(next===cleanYearText(text)){same.hidden=false;return false;}
     if(next){try{validateYearText(next);}catch(e){say(e?.code);return false;}}
     try{await save(next);}catch(e){const t=yearErrorText(e?.code);if(t){say(e.code);return false;}throw e;}
     return true;
   };
   area.addEventListener('input',paint);paint();
-  add(box,add(el('label',null,'yg-sheet-label'),el('span',YEAR_SHEET_TEXT.label),area),el('p',YEAR_SHEET_TEXT.hint,'muted small yg-sheet-hint'),count,err,
+  add(box,add(el('label',null,'yg-sheet-label'),el('span',YEAR_SHEET_TEXT.label),area),el('p',YEAR_SHEET_TEXT.hint,'muted small yg-sheet-hint'),count,err,same,
     add(el('div',null,'button-row yg-sheet-buttons'),button(YEAR_SHEET_TEXT.save,()=>void run(cleanYearText(area.value)),'primary yg-sheet-save'),text?button(YEAR_SHEET_TEXT.clear,()=>void run(''),'secondary yg-sheet-clear'):null),
     el('p',YEAR_SHEET_TEXT.saveNote,'muted small yg-sheet-note'));
   return box;

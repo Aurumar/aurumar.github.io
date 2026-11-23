@@ -178,6 +178,8 @@ export function previewLines(plan){
   if(plan.twins)lines.push('같은 번호로 두 번 들어간 일정 '+plan.twins+'건이 있어요 · 앞의 것만 고쳐요');
   return lines;
 }
+// V21A: 새로 0 · 바뀜 0인데 그대로가 있으면 = 같은 파일을 이미 가져온 것 → 안내 한 줄(가져오기 단추는 그대로 꺼짐).
+export const sameLine=plan=>!plan.counts.NEW&&!plan.counts.CHANGED&&plan.counts.SAME?'이미 같은 내용이 저장돼 있어요 · 그대로 '+plan.counts.SAME+'건':null;
 export function skippedLine(parsed){
   const parts=Object.entries(parsed.skipped).map(([k,n])=>SKIP_TEXT[k]+' '+n);
   return parts.length?'형식이 틀린 줄 '+Object.values(parsed.skipped).reduce((a,n)=>a+n,0)+'건은 건너뛰어요('+parts.join(' · ')+')':null;
@@ -219,6 +221,7 @@ export function renderImportPanel(root,ctx,st){
     if(st.plan){
       const lines=previewLines(st.plan),skip=skippedLine(st.parsed),list=el('div',null,'event-import-list');
       for(const t of lines)body.push(el('p',t,'event-import-summary'));
+      const same=sameLine(st.plan);if(same){const s=el('p',same,'import-same import-same-head event-import-same');s.setAttribute('role','note');body.push(s);}
       if(skip)body.push(el('p',skip,'notice event-import-skipped'));
       if(st.parsed.adjusted)body.push(el('p','알림 '+st.parsed.adjusted+'건은 지원 범위(0분~7일 전)의 가까운 값으로 맞췄어요','muted small'));
       const ops=ctx.ops?.()??null;

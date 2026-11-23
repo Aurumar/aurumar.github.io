@@ -1553,7 +1553,7 @@ function openYearCell(start,month,row){
      dlg?.close();await refresh();status(r.result?.status==='LOCAL_DRAFT'?'이 기기에 임시 저장됨 · 연결한 뒤 쌓여요':r.merged?'다른 기기 수정과 칸마다 합쳐 저장했어요':'연간 계획표 칸을 저장했어요');}
    catch(e){if(yearUi.yearErrorText(e?.code)){shown=e;return;}throw e;}});   // 화면 글로 바꿀 수 있는 코드는 시트 안 오류 줄, 나머지(STALE_HEADS 3번 등)는 기존 처리 · 입력은 시트에 그대로
   if(shown)throw shown;};
- dlg=towerSheet(month.slice(0,4)+'년 '+Number(month.slice(5,7))+'월 · '+yearMod.YEAR_ROW_TEXT[row],yearUi.yearCellForm({h:{el,add,button},month,row,text:yearMod.cellText(plan?.cells,month,row),save}));
+ dlg=towerSheet(month.slice(0,4)+'년 '+Number(month.slice(5,7))+'월 · '+yearMod.YEAR_ROW_TEXT[row],yearUi.yearCellForm({h:{el,add,button},month,row,text:yearMod.cellText(plan?.cells,month,row),save,updatedAt:plan?.updatedAt??null,filled:(plan?.cells??[]).length}));
 }
 const yearGridPort=args=>yearMod&&yearUi?yearUi.renderYearGrid({h:{el,add,button},...args,raw:yearRaw(),door:yearDoor(),act:{openDoor:yearOpenDoor,open:(month,row)=>openYearCell(args.start,month,row)}}):null;
 // V19C (지시서 V19C_FIXED_CARDS): 돈 탭 하위 탭 "고정 지출". 카드·시트는 fixed-ui.mjs, 여기는 저장 길만 잇는다.
@@ -1622,7 +1622,7 @@ function renderFinCharts(root,fin){
   ov.trend.forEach((r,i)=>{const x=slot*i+(slot-bw)/2;
    if(r.consumption===null){s.append(svgTip(svgEl('rect',{x:x.toFixed(1),y:6,width:bw.toFixed(1),height:h-26},'no-data'),r.month+' · '+(r.unknownOnly?'실제 금액 모름만 있음':'자료 없음')));}
    else{const v=r.consumption>0n?r.consumption:0n,bh=Math.max(1,Number(v)/Number(max)*(h-26));s.append(svgTip(svgEl('rect',{x:x.toFixed(1),y:(h-20-bh).toFixed(1),width:bw.toFixed(1),height:bh.toFixed(1)},'bar trend-bar'+(r.month===ov.month?' current':'')),r.month+' · '+formatWon(r.consumption)));}
-   if(i%Math.max(1,Math.ceil(n*34/w))===0||i===n-1)s.append(svgText((slot*i+slot/2).toFixed(1),h-5,r.month.slice(5)+'월','axis-label','middle'));});
+   if(i%Math.max(1,Math.ceil(n*34/w))===0||i===n-1)s.append(svgText((slot*i+slot/2).toFixed(1),h-5,Number(r.month.slice(5))+'월','axis-label','middle'));});
   box.append(s);
  },()=>finTable(['달','소비'],ov.trend.map(r=>[r.month,r.consumption!==null?formatWon(r.consumption):r.unknownOnly?'모름':'자료 없음']),[1]));
  // F11: 나머지 그림은 "자세히"로 접는다. 닫혀 있으면 그리지 않는다.

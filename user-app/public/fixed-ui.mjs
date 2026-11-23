@@ -54,11 +54,13 @@ const dayOK=v=>DAY.test(v)&&Number.isFinite(Date.parse(v+'T12:00:00Z'))&&new Dat
 
 // ---- 글 조각 ----
 export const cycleText=r=>r.cycle==='WEEKS'?(r.weeksMin===r.weeksMax?r.weeksMin+'주마다':r.weeksMin+'~'+r.weeksMax+'주마다'):r.cycle==='INSTALLMENT'?'할부 '+r.installTotal+'회':'매달'+(r.payDay?' '+r.payDay+'일':'');
-// 카드 결제 줄: "다음 결제 12월 15일 · 11월 3일 ~ 12월 2일 이용분"(기간 모름 = "이용 기간 확인 필요").
+// 카드 결제 줄: "다음 결제 12월 15일 · 11월 3일 ~ 12월 2일 이용분". 기간 모름 = "다음 결제 12월 15일"만(V21A: "이용 기간 확인 필요"는 이름 옆 태그 1곳만).
 export function cardNextLine(r,today){
   const n=r.next,head=(n.pay===today?'오늘 결제 ':'다음 결제 ')+korDate(n.pay,today);
-  return head+' · '+(n.period?periodText(n.period,today)+' 이용분':FIXED_PERIOD_UNKNOWN);
+  return n.period?head+' · '+periodText(n.period,today)+' 이용분':head;
 }
+// 카드 줄의 규칙 글: 기간 모름이면 결제일만("매달 15일 결제"), 기간은 태그가 알린다. 가져오기 미리보기는 태그가 없어 cardRuleText 그대로("· 이용 기간 모름").
+const cardRuleLine=r=>r.periodUnknown?'매달 '+(r.payDay===31?'말일':r.payDay+'일')+' 결제':cardRuleText(r);
 // 오늘 쓴 돈이 나가는 날: "오늘 쓰면 12월 15일에 나가요". 기간 모름 · 기간 사이 빈 날이면 null(빈 날은 화면이 따로 알림).
 export const cardTodayLine=(r,today)=>r.todayPay?'오늘 쓰면 '+korDate(r.todayPay.pay,today)+'에 나가요':null;
 export function amountLine(r){
@@ -114,7 +116,7 @@ function cardRowNode(h,r,today,act,{compact=false}={}){
   const now=cardTodayLine(r,today);
   if(now)add(row,el('p',now,'small fixed-today-line'));
   else if(!r.periodUnknown)add(row,el('p','오늘은 어느 이용 기간에도 들지 않아요 · '+FIXED_PERIOD_UNKNOWN,'small fixed-today-line fixed-warn-line'));
-  add(row,el('p',cardRuleText(r)+(r.itemCount?' · 이 카드로 내는 고정 지출 '+r.itemCount+'개':'')+(r.note?' · '+r.note:''),'muted small fixed-card-rule'));
+  add(row,el('p',cardRuleLine(r)+(r.itemCount?' · 이 카드로 내는 고정 지출 '+r.itemCount+'개':'')+(r.note?' · '+r.note:''),'muted small fixed-card-rule'));
   if(act?.editCard)add(row,add(el('div',null,'button-row fixed-row-acts'),navOnly(button('수정',()=>act.editCard(r.id),'secondary fixed-card-edit-go')),navOnly(button('보관',()=>act.archiveCard(r.id),'secondary fixed-card-archive-go'))));
   return row;
 }
@@ -321,12 +323,23 @@ export function fixedArchiveForm(root,ctx){
 
 // ---- 고정 지출 파일 가져오기 시트 ----
 // 고른 파일을 읽어 미리보기 · 기존 목록과의 차이를 보인다. 검사 실패 · 바뀐 것 없음이면 저장 단추를 막는다. 저장 = 고정 지출 목록 1장(연산 1).
+// V21A: 새로 0·바뀜 0 = 같은 파일이 이미 저장돼 있음 → 오류처럼 읽히지 않게 안내 글(그대로 n개 · 이번 달 나갈 돈 · 마지막 저장 날). 저장 단추는 그대로 막음.
+export const IMPORT_SAME_TEXT='이미 같은 내용이 저장돼 있어요';
+const savedDay=u=>{const t=Date.parse(u??'');return Number.isFinite(t)?new Date(t+9*3600000).toISOString().slice(0,10):null;};   // 기록의 updatedAt → 한국 날짜(없으면 null)
 export function fixedImportState(parsed,raw){
   if(!parsed)return {ok:false,canSave:false,code:'FIXED_IMPORT_NONE'};
   if(!parsed.ok)return {ok:false,canSave:false,code:parsed.code,text:fixedErrorText(parsed.code)??parsed.code};
   const plan=fixedImportPlan(raw,parsed);
   if(plan.code)return {ok:false,canSave:false,code:plan.code,text:fixedErrorText(plan.code)??plan.code};
-  return {ok:true,cards:parsed.cards,items:parsed.items,plan,heads:[...(raw?.heads??[])],canSave:plan.canSave};
+  const same=!plan.cards.added&&!plan.cards.changed&&!plan.items.added&&!plan.items.changed;
+  return {ok:true,cards:parsed.cards,items:parsed.items,plan,heads:[...(raw?.heads??[])],canSave:plan.canSave,same,day:same?savedDay(raw?.updatedAt):null};
+}
+// 같은 내용이면 합친 목록 = 저장된 목록이라 "이번 달 나갈 돈"은 지금 저장된 값이다.
+function sameNode(h,st,v){
+  const {el,add}=h,box=el('div',null,'import-same fixed-import-same');box.setAttribute('role','note');
+  add(box,el('p',IMPORT_SAME_TEXT+' · 그대로 '+(st.plan.cards.same+st.plan.items.same)+'개','import-same-head'));
+  add(box,el('p',['이번 달 나갈 돈 '+rangeText(v.total.min,v.total.max),st.day?'마지막 저장 '+st.day:null].filter(Boolean).join(' · '),'small import-same-line'));
+  return box;
 }
 export function fixedImportPreviewNode(h,st,today){
   const {el,add}=h,box=el('div',null,'fixed-import-preview');
@@ -340,7 +353,7 @@ export function fixedImportPreviewNode(h,st,today){
   for(const c of st.cards)add(ul,el('li',c.name+' · '+cardRuleText(c)+(c.active?'':' · 보관'),'small'));
   for(const it of st.items){const u=itemUnit(it);add(ul,el('li',it.name+' · '+ITEM_KIND_TEXT[it.kind]+' · '+rangeText(u.min,u.max)+(it.active?'':' · 보관'),'small'));}
   add(box,ul);
-  add(box,el('p',p.canSave?'저장하면 고정 지출 목록 1장으로 저장해요(저장 1번)':'바뀐 것이 없어 저장하지 않아요',p.canSave?'small fixed-import-ok':'muted small'));
+  add(box,p.canSave?el('p','저장하면 고정 지출 목록 1장으로 저장해요(저장 1번)','small fixed-import-ok'):st.same?sameNode(h,st,v):el('p','바뀐 것이 없어 저장하지 않아요','muted small'));
   return box;
 }
 // ctx = {h, raw, today, readFile(file) → Promise<ArrayBuffer|Uint8Array>, setSaveEnabled(bool), save({cards, items, heads}) → Promise}

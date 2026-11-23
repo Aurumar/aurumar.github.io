@@ -875,7 +875,7 @@ function openFocusEdit(ctx,st,defs,date0,act){
   async function draw(){
     const s=await studyFlow(ctx),card=s?(await s.st.flow.state(v.date)).card:null,rows=focusRows(card?.sessions,nameOf),today=kstDate(ctx.now()),ro=Boolean(ctx.freshBefore?.(v.date));
     const go=d=>()=>{v.date=d;v.edit=null;v.adding=false;v.msg=null;void draw();};
-    const nav=add(el('div',null,'buttons focus-edit-nav'),button('◀',go(shiftDay(v.date,-1)),'secondary'),el('strong',dateLabel(v.date),'focus-edit-date'),v.date<today?button('▶',go(shiftDay(v.date,1)),'secondary'):null,v.date!==today?button('오늘',go(today),'secondary'):null);
+    const nav=add(el('div',null,'buttons focus-edit-nav'),button('◀',go(shiftDay(v.date,-1)),'secondary'),el('strong',dateLabel(v.date),'focus-edit-date'),v.date<today?button('▶',go(shiftDay(v.date,1)),'secondary'):null,v.date!==today?button('오늘로',go(today),'secondary'):null);   // V21A(D8)
     const list=el('div',null,'focus-edit-list');
     for(const r of rows){
       const line=add(el('div',null,'focus-edit-row'),el('strong',r.start+'~'+r.end,'focus-edit-span'),el('span',r.name+' · '+r.minutes+'분','focus-edit-what'));line.dataset.session=r.id;
@@ -1479,7 +1479,7 @@ export function renderHabitBoard(root,ctx,st,{actionDefs=[],actionDays={},action
   const range=b.mode==='MONTH'?dates[0].slice(0,4)+'년 '+Number(dates[0].slice(5,7))+'월':dateLabel(dates[0])+' ~ '+dateLabel(dates[6]);
   // V7B: "습관 고르기"(넣고 빼기·이름·순서) 시트를 성취표 머리에 둔다. 자세한 목표·난이도·고정은 기존 편집 시트 그대로
   add(sec,add(el('div',null,'hb-head'),el('h2',BOARD_TEXT.title,'panel-title'),add(el('div',null,'buttons hb-head-actions'),button(PICK_TEXT.open,()=>openHabitPicker(ctx,st),'secondary hb-pick'),button(BOARD_TEXT.add,()=>openEditor(ctx,st),'primary hb-add'))),
-    add(el('div',null,'hb-nav'),seg,button('◀',go(step(-1)),'secondary'),el('strong',range,'hb-range'),button('▶',go(step(1)),'secondary'),b.anchor!==today?button('오늘',go(today),'secondary'):null));
+    add(el('div',null,'hb-nav'),seg,button('◀',go(step(-1)),'secondary'),el('strong',range,'hb-range'),button('▶',go(step(1)),'secondary'),b.anchor!==today?button('오늘로',go(today),'secondary'):null));   // V21A(D8): 날짜 막대·띠와 같은 '오늘로'
   const ach=achieve({life:whole.life??null,study:whole.study??null,fin:whole.fin??null,today,money:ctx.money?.(today)??null}),wk=ach.currentWeek?.habitBricks??0;   // 벽돌 수는 쌓은 기록 기준(오늘 화면 XP와 같음)
   add(sec,el('p',BOARD_TEXT.bricks(wk,ach.habitBricks??0),'hb-bricks'),hint(BOARD_TEXT.brickRule));
   if(st.message)add(sec,el('p',st.message,st.error?'notice error life-message':'notice life-message'));

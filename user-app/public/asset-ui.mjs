@@ -265,12 +265,24 @@ export function assetRecordForm(root,ctx){
 
 // ---- 자산 파일 가져오기 시트 ----
 // 고른 파일을 읽어 미리보기 · 기존 목록과의 차이를 보인다. 검사 실패·바뀐 것 없음이면 저장 단추를 막는다. 저장 = 자산 목록 1장(연산 1).
-export function assetImportState(parsed,raw){
+// V21A: 새로 0·바뀜 0 = 같은 파일이 이미 저장돼 있음 → 오류처럼 읽히지 않게 안내 글(그대로 n개 · 지금 순자산 · 마지막 저장 날). 저장 단추는 그대로 막음.
+export const IMPORT_SAME_TEXT='이미 같은 내용이 저장돼 있어요';
+const savedDay=u=>{const t=Date.parse(u??'');return Number.isFinite(t)?new Date(t+9*3600000).toISOString().slice(0,10):null;};   // 기록의 updatedAt → 한국 날짜(없으면 null)
+export function assetImportState(parsed,raw,{loans=null,today=null}={}){
   if(!parsed)return {ok:false,canSave:false,code:'ASSET_IMPORT_NONE'};
   if(!parsed.ok)return {ok:false,canSave:false,code:parsed.code,text:assetErrorText(parsed.code)??parsed.code};
   const plan=assetImportPlan(raw,parsed.assets);
   if(plan.code)return {ok:false,canSave:false,code:plan.code,text:assetErrorText(plan.code)??plan.code};
-  return {ok:true,assets:parsed.assets,plan,heads:[...(raw?.heads??[])],canSave:plan.canSave};
+  const same=!plan.added&&!plan.changed;
+  const now=same&&today?{net:assetView(raw??{assets:[],points:[]},{today,debt:loanDebt(loans,today)}).total.net,day:savedDay(raw?.updatedAt)}:null;
+  return {ok:true,assets:parsed.assets,plan,heads:[...(raw?.heads??[])],canSave:plan.canSave,same,now};
+}
+function sameNode(h,st){
+  const {el,add}=h,box=el('div',null,'import-same asset-import-same');box.setAttribute('role','note');
+  add(box,el('p',IMPORT_SAME_TEXT+' · 그대로 '+st.plan.same+'개','import-same-head'));
+  const tail=[st.now?'지금 순자산 '+wonText(st.now.net)+'원':null,st.now?.day?'마지막 저장 '+st.now.day:null].filter(Boolean);
+  if(tail.length)add(box,el('p',tail.join(' · '),'small import-same-line'));
+  return box;
 }
 export function assetImportPreviewNode(h,st,today){
   const {el,add}=h,box=el('div',null,'asset-import-preview');
@@ -282,12 +294,12 @@ export function assetImportPreviewNode(h,st,today){
   const ul=el('ul',null,'asset-import-rows');
   for(const r of rows)add(ul,add(el('li',null,'small'),el('span',r.name+' · '+r.kindText+' · '+wonText(r.value)+'원'+(r.stale?' ('+ASSET_STALE_TEXT+')':'')+(r.active?'':' · 보관'))));
   add(box,ul);
-  add(box,el('p',p.canSave?'저장하면 자산 목록 1장으로 저장해요(저장 1번)':'바뀐 것이 없어 저장하지 않아요',p.canSave?'small asset-import-ok':'muted small'));
+  add(box,p.canSave?el('p','저장하면 자산 목록 1장으로 저장해요(저장 1번)','small asset-import-ok'):st.same?sameNode(h,st):el('p','바뀐 것이 없어 저장하지 않아요','muted small'));
   return box;
 }
 // ctx = {h, raw, loans, today, readFile(file) → Promise<ArrayBuffer|Uint8Array>, setSaveEnabled(bool), save({assets, points, heads}) → Promise}
 export function assetImportForm(root,ctx){
-  const {h,raw,today}=ctx,{el,add}=h;
+  const {h,raw,today}=ctx,{el,add}=h,now={loans:ctx.loans??null,today};
   let st=assetImportState(null,raw);
   const wrap=add(el('label',null,'asset-file'),el('span','자산 파일 (.json, 64KB 이하 · 형식 lifebrick-assets-v1)'));
   const input=el('input');input.type='file';input.accept='.json,application/json';input.setAttribute('aria-label','자산 파일');add(wrap,input);
@@ -297,7 +309,7 @@ export function assetImportForm(root,ctx){
   const pick=async file=>{
     if(!file){st=assetImportState(null,raw);paint();return st;}
     let bytes=null;try{bytes=await ctx.readFile(file);}catch{bytes=null;}
-    st=assetImportState(bytes?parseAssetImport(bytes instanceof Uint8Array?bytes:new Uint8Array(bytes),{name:file.name??null}):{ok:false,code:'ASSET_IMPORT_SHAPE'},raw);paint();return st;
+    st=assetImportState(bytes?parseAssetImport(bytes instanceof Uint8Array?bytes:new Uint8Array(bytes),{name:file.name??null}):{ok:false,code:'ASSET_IMPORT_SHAPE'},raw,now);paint();return st;
   };
   input.addEventListener('change',()=>{void pick(input.files?.[0]??null);});
   paint();
