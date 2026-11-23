@@ -8,6 +8,7 @@ import {assetView,assetRow,assetPoint,pointUpsert,pointRows,ASSET_KINDS,ASSET_KI
   wonText,decText,shareText,parseAssetWon,parseDecimalInput,parseCurrencyInput,assetDraft,assetPut,assetSetActive,parseAssetImport,assetImportPlan,validateAssetBook,assetStable} from './asset-model.mjs';
 import {loanView} from './loan-model.mjs';
 
+const eulReul=s=>{const c=[...String(s)].at(-1)?.charCodeAt(0)??0;return c>=0xAC00&&c<=0xD7A3?((c-0xAC00)%28?'을':'를'):'을(를)';};   // V19D: 받침에 맞춘 조사(한글로 안 끝나면 을(를))
 export const ASSET_FIXED_TEXT='이 화면은 내가 넣은 금액 · 가격 · 환율로 계산한 판단 자료이며 금융 자문이 아닙니다.';
 export const ASSET_DOOR_TEXT=Object.freeze({
   title:'순자산 기록 켜기',
@@ -19,6 +20,7 @@ export const ASSET_PRICE_TEXT='가격 · 환율은 입력한 값 기준 · 시�
 export const ASSET_FORMULA_TEXT='순자산 = 총자산 − 총부채';
 export const ASSET_NO_DEBT_TEXT='대출 0 · 대출 화면에서 넣으면 자동 반영';
 export const ASSET_INVEST_TEXT='투자 계획의 매수 원금은 더하지 않아요 · 실제 보유는 주식 항목으로 넣어요';
+export const ASSET_NONE_TEXT='자료 없음';   // V19D: 자산·대출 둘 다 0개일 때 요약 숫자 자리(0원 아님)
 export const ASSET_EMPTY_TEXT='현금 · 간편결제 · 증권 예수금 · 외화 · 주식을 넣으면 총자산과 순자산이 여기에 보여요.';
 export const ASSET_STALE_TEXT='오래된 가격';
 export const ASSET_SAVE_NOTE='바꾸면 자산 목록 1장을 고쳐 쓰고 그날 순자산 1줄을 함께 남겨요(저장 1번)';
@@ -94,10 +96,11 @@ function archivedNode(h,rows,act){
 // ---- 카드 ----
 function summaryCard(h,v,ctx){
   const {el,add}=h,t=v.total,c=card(h,'sum','순자산');
-  const big=add(el('div',null,'asset-net'+(t.negative?' negative':'')),el('span','순자산','asset-net-label'),el('strong',wonText(t.net)+'원','asset-net-value'),t.negative?el('span','음수 · 총부채가 총자산보다 커요','small asset-net-neg'):null);
+  const none=!t.count&&!t.debtCount;   // V19D: 자산도 대출도 없으면 0원이 아니라 "자료 없음"(모름은 0이 아님). 대출만 있으면 V18B 그대로 −총부채
+  const big=add(el('div',null,'asset-net'+(t.negative?' negative':'')),el('span','순자산','asset-net-label'),el('strong',none?ASSET_NONE_TEXT:wonText(t.net)+'원','asset-net-value'),t.negative?el('span','음수 · 총부채가 총자산보다 커요','small asset-net-neg'):null);
   add(c,big,add(el('div',null,'asset-stats'),
-    stat(h,'assets','총자산',wonText(t.assets)+'원','보이는 항목 '+t.count+'개'),
-    stat(h,'debt','총부채',wonText(t.debt)+'원',debtLine({count:t.debtCount}))));
+    stat(h,'assets','총자산',none?ASSET_NONE_TEXT:wonText(t.assets)+'원','보이는 항목 '+t.count+'개'),
+    stat(h,'debt','총부채',none?ASSET_NONE_TEXT:wonText(t.debt)+'원',debtLine({count:t.debtCount}))));
   add(c,el('p',ASSET_FORMULA_TEXT+' · 기준일 '+v.today,'small asset-formula'),el('p',ASSET_PRICE_TEXT+(t.stale?' · '+ASSET_STALE_TEXT+' '+t.stale+'개('+ASSET_STALE_DAYS+'일 넘음)':''),'muted small asset-price-note'));
   if(ctx.investActive)add(c,el('p',ASSET_INVEST_TEXT,'small asset-invest-line'));
   return c;
@@ -247,7 +250,7 @@ export function assetForm(root,ctx){
 export function assetArchiveForm(root,ctx){
   const {h,raw}=ctx,{el,add}=h,old=findAsset(raw,ctx.id),on=ctx.active===true;
   if(!old){add(root,el('p',ERROR_TEXT.ASSET_UNKNOWN,'empty'));return async()=>{throw fail('ASSET_UNKNOWN');};}
-  add(root,el('p',on?old.name+'을(를) 다시 합계에 넣어요.':old.name+'을(를) 보관해요. 합계에서 빼고 지우지 않아요(다시 보이기 가능).','asset-sheet-head'),
+  add(root,el('p',on?old.name+eulReul(old.name)+' 다시 합계에 넣어요.':old.name+eulReul(old.name)+' 보관해요. 합계에서 빼고 지우지 않아요(다시 보이기 가능).','asset-sheet-head'),
     el('p','합계에는 보이는 항목만 넣어요 · '+ASSET_SAVE_NOTE,'muted small'));
   return async()=>commit(ctx,assetSetActive(raw.assets,old.id,on),(on?'다시 보임 · ':'보관 · ')+old.name);
 }

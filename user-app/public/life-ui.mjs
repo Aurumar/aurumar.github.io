@@ -225,7 +225,7 @@ function entryFor(h,{now,minutes,count}={}){
   return {done:true,at:null,minutes:null,count:null};
 }
 function habitValueText(h,e,week,past=false){   // V18C_DAY_NAV_POLISH: past = 지난 날 칸 → "오늘 0회" 대신 "그날 0회"
-  if(h.kind==='COUNT'){const w=week!==null&&h.target.per==='WEEK'?' · 이번 주 '+week+'/'+h.target.count:'';return e?.count?e.count+'회'+w:(past?DAY_NAV_TEXT.countZero:'오늘 0회')+w;}
+  if(h.kind==='COUNT'){const w=week!==null&&h.target.per==='WEEK'?(past?' · 그 주 ':' · 이번 주 ')+week+'/'+h.target.count:'';return e?.count?e.count+'회'+w:(past?DAY_NAV_TEXT.countZero:'오늘 0회')+w;}
   if(e&&entryExcused(h,e))return V10C_TEXT.noSun;   // V10C-3
   if(e&&!e.done&&isMealHabit(h))return V10C_TEXT.mealMiss;   // V10C-2
   if(!e||!entryDone(h,e))return h.kind==='TIME'&&h.target.time?'목표 '+h.target.time:h.kind==='DURATION'&&h.target.minutes?'목표 '+h.target.minutes+'분':'';
@@ -417,7 +417,7 @@ export function renderLifeToday(root,ctx,st){
   }else note.addEventListener('change',()=>{void st.flow.setNote(date,note.value).catch(e=>{st.message=lifeErrorText(e?.code);st.error=true;});});
   const typeSel=h.select(DAY_TYPES.map(t=>[t,DAY_TYPE_TEXT[t]]),card.dayType);
   typeSel.setAttribute('aria-label','하루 종류');typeSel.addEventListener('change',act(async()=>{await st.flow.setDayType(date,typeSel.value);}));
-  add(out,add(el('div',null,'life-mood-box'),el('h3','기분과 한 줄'),moodRow,add(el('div',null,'life-note-row'),note,typeSel)));
+  add(out,add(el('div',null,'life-mood-box'),el('h3','기분과 한 줄'),moodRow,add(el('div',null,'life-note-row'),note,add(el('label',null,'life-daytype'),el('span','하루 종류','small life-daytype-label'),typeSel))));   // V19D: 이름 없던 "보통" 상자에 보이는 이름표(지난 날 카드 "한 줄 · 하루 종류"와 같은 말)
   // 5-1) FIX49B: 일기 입구(쓰기 문이 열렸을 때만, D49 8.1). 기분·한 줄 칸은 그대로 둔다(결정 ★3). 일기는 시트로 연다(다시 그려도 글자가 끊기지 않게).
   const openDiary=d=>void openDiarySheet(ctx,st,d,{today:date,lifeFlow:st.flow,plan:dd=>{try{return daySummary(life,ach,dd);}catch{return null;}},health:dd=>ctx.healthLine?.(dd)??null,
     after:async()=>{await prepareLife(ctx,st);await ctx.rerender();}}).catch(e=>{st.diaryMessage={text:diaryErrorText(e?.code),error:true};void ctx.rerender();});
@@ -1371,7 +1371,7 @@ function openBoardCell(ctx,st,row,date,{act,recordAction,openActionPast}){
   }else if(hb.kind==='TIME'){
     const t=input(e?.at??(date===today?nowHm:hb.target.time&&hb.target.time!=='24:00'?hb.target.time:''),{},'time');add(body,add(el('div',null,'buttons'),field('시각 (KST)',t),button('저장',()=>{if(timeOK(t.value))save({at:t.value});else fail();},'primary')));
   }else add(body,add(el('div',null,'buttons'),button(BOARD_TEXT.done,()=>save('done'),'primary')));
-  add(body,add(el('div',null,'buttons'),button(isMealHabit(hb)?V10C_TEXT.mealMiss:BOARD_TEXT.miss,()=>save('miss')),hb.id===SUN_HABIT_ID?button(V10C_TEXT.noSunChip,()=>save('skip')):null,e?button(BOARD_TEXT.clear,()=>save(null)):null),hint(BOARD_TEXT.noneNote),err);   // V10C-2·3
+  add(body,add(el('div',null,'buttons'),button(isMealHabit(hb)?V10C_TEXT.mealMiss:BOARD_TEXT.miss,()=>save('miss')),hb.id===SUN_HABIT_ID?button(date<today?DAY_NAV_TEXT.noSunChip:V10C_TEXT.noSunChip,()=>save('skip')):null,e?button(BOARD_TEXT.clear,()=>save(null)):null),hint(BOARD_TEXT.noneNote),err);   // V10C-2·3
 }
 // FIX71 (CAP3 O-CAP3-1, 통제탑 2026-11-11): 화면이 보는 그날 카드 = 쌓인 카드 위에 이 기기 초안(s = LOCAL_DRAFT 상태)을 칸 단위로 얹은 것. 날짜 단위로 통째로 고르지 않는다.
 // 초안의 칸 = 초안이 base(고치기 시작한 때의 금고 값) 대비 넣거나 바꾼 칸(초안 값)·지운 칸(빈칸). base에서 그대로 옮겨 온 칸은 쌓인 값(다른 탭이 그 사이 바로 쌓은 칸이 가려지지 않게).
@@ -1424,12 +1424,17 @@ export async function saveHabitChange(ctx,st,mutate,reason){
   const memo={},n=await saveDefinitions(ctx,rows,reason,memo,bases);
   return {saved:n,sealed:memo.sealed>0};
 }
-export function renderHabitBoard(root,ctx,st,{actionDefs=[],actionDays={},actionDetail=null,recordAction=null,openActionPast=null,setActionShown=null}={}){
+// V19A_HABIT_NAV_IPO_TOGGLE: viewDay = 앱 맨 위 ◀ 날짜 ▶ 막대의 보는 날(앱 전체 하나, 오늘이면 null). 주면(undefined가 아니면) 보는 날이 바뀔 때마다 성취표가 그 날이 든 주·달로 옮겨 가고,
+// 그 날 칸·머리에 hb-view 표시, 행 상세 [기록] = 그 날 칸(오늘 칸 대신). 칸 시트는 그 날짜 LIFE_DAY만 쓴다(기존 openBoardCell — 지난 날 시각 칸 = 목표 시각, 분 칸 = 기록 시각 없음).
+// 성취표 자체의 ◀ ▶ · 주/월은 기간 보기라 보는 날을 바꾸지 않는다. 주지 않으면 예전 그대로.
+export function renderHabitBoard(root,ctx,st,{actionDefs=[],actionDays={},actionDetail=null,recordAction=null,openActionPast=null,setActionShown=null,viewDay}={}){
   const doc=ctx.document??globalThis.document,h=maker(doc),{el,add,button,hint}=h;
   const whole=ctx.getWhole(),today=kstDate(ctx.now()),life=ctx.autoStack?boardLife(ctx,st,whole.life??null,today):whole.life??null;   // OPS1A: 초안 칸도 바로 보인다
   st.board??={mode:'WEEK',anchor:today,open:null};
   // V8FIX L-06: 켜 둔 채 날이 바뀌면(일요일 자정 등) 사용자가 옮기지 않은 기준(= 어제의 오늘)은 새 오늘로 따라간다. 직접 옮긴 주·달은 그대로.
   const b=st.board;if(b.today!==today){if(b.today!==undefined&&b.anchor===b.today)b.anchor=today;b.today=today;}
+  const vd=viewDay===undefined?undefined:dateKeyOK(viewDay)&&viewDay!==today?viewDay:null,recDay=vd??today;
+  if(vd!==undefined&&b.viewDay!==vd){b.viewDay=vd;b.anchor=recDay;b.scroll=null;}
   const dates=boardDates(b.mode,b.anchor);
   const board=habitBoard({life,actionDefs,actionDays,dates,today});
   const act=fn=>()=>void ctx.perform(async()=>{st.message=null;st.error=false;try{await fn();}catch(x){st.message=st.ports?.box?.ERROR_TEXT[x?.code]??lifeErrorText(x?.code);st.error=true;}await prepareLife(ctx,st);await ctx.rerender();});
@@ -1446,7 +1451,7 @@ export function renderHabitBoard(root,ctx,st,{actionDefs=[],actionDays={},action
   if(st.message)add(sec,el('p',st.message,st.error?'notice error life-message':'notice life-message'));
   const wrap=add(el('div',null,'hb-scroll'),null),table=el('table',null,'hb-table'+(b.mode==='MONTH'?' hb-month':''));add(wrap,table);
   const head=el('tr');add(head,el('th','습관','hb-name-col'));
-  for(const d of dates){const dt=new Date(d+'T12:00:00Z'),th=el('th',null,'hb-date'+(d===today?' hb-today':''));add(th,el('span',WEEKDAY[dt.getUTCDay()],'hb-wd'),el('span',String(dt.getUTCDate()),'hb-dn'));add(head,th);}
+  for(const d of dates){const dt=new Date(d+'T12:00:00Z'),th=el('th',null,'hb-date'+(d===today?' hb-today':'')+(vd&&d===vd?' hb-view':''));add(th,el('span',WEEKDAY[dt.getUTCDay()],'hb-wd'),el('span',String(dt.getUTCDate()),'hb-dn'));add(head,th);}
   add(head,el('th',BOARD_TEXT.rate,'hb-stat-col'),el('th',BOARD_TEXT.streak,'hb-stat-col'));add(table,add(el('thead'),head));
   const tbody=el('tbody');add(table,tbody);
   const dragTrs=[];   // V12B-5
@@ -1460,7 +1465,7 @@ export function renderHabitBoard(root,ctx,st,{actionDefs=[],actionDays={},action
     if(grip){tr.dataset.dragRow=r.id;dragTrs.push(tr);}
     add(tr,add(el('th',null,'hb-name-col'+(grip?' hb-drag-col':'')),grip,name));
     for(const c of r.cells){
-      const meal=r.kind==='LIFE'&&isMealHabit(r.h),cell=el('button',meal&&c.state==='miss'?'✕':STATE_MARK[c.state],'hb-cell hb-'+c.state+(meal&&c.state==='miss'?' hb-meal-miss':'')+(c.date===today?' hb-today':''));cell.type='button';cell.dataset.state=c.state;cell.dataset.date=c.date;
+      const meal=r.kind==='LIFE'&&isMealHabit(r.h),cell=el('button',meal&&c.state==='miss'?'✕':STATE_MARK[c.state],'hb-cell hb-'+c.state+(meal&&c.state==='miss'?' hb-meal-miss':'')+(c.date===today?' hb-today':'')+(vd&&c.date===vd?' hb-view':''));cell.type='button';cell.dataset.state=c.state;cell.dataset.date=c.date;
       cell.setAttribute('aria-label',r.name+' '+dateLabel(c.date)+' '+(r.kind==='LIFE'?boardStateText(r.h,c.state):BOARD_TEXT[c.state]));   // V10C-2·3
       const fresh=Boolean(ctx.freshBefore?.(c.date));   // V7D1: 새 시작 기준 전 날짜 칸은 누를 수 없다(읽기 전용)
       if(fresh){cell.classList.add('hb-fresh');cell.setAttribute('aria-label',r.name+' '+dateLabel(c.date)+' '+(ctx.freshText?.badge??'새 시작 전 기록 · 읽기 전용'));}
@@ -1474,9 +1479,9 @@ export function renderHabitBoard(root,ctx,st,{actionDefs=[],actionDays={},action
     if(b.open===r.id){
       const box=el('td',null,'hb-detail');box.colSpan=dates.length+3;
       // V8W5: 상세 맨 위 = [기록](오늘 칸과 같은 시트) · [숨기기]. 행동 숨기기는 앱이 길을 줄 때만(설정의 활성화 칸).
-      const fresh=Boolean(ctx.freshBefore?.(today)),canHide=r.kind!=='ACTION'||Boolean(setActionShown);
+      const fresh=Boolean(ctx.freshBefore?.(recDay))||recDay>today,canHide=r.kind!=='ACTION'||Boolean(setActionShown);   // V19A: [기록] = 보는 날 칸(앞날이면 없음)
       add(box,add(el('div',null,'buttons hb-quick'),
-        fresh?null:button(QUICK_TEXT.record,()=>openBoardCell(ctx,st,r,today,{act,recordAction,openActionPast}),'primary hb-quick-record'),
+        fresh?null:button(vd?dayShort(vd)+' '+QUICK_TEXT.record:QUICK_TEXT.record,()=>openBoardCell(ctx,st,r,recDay,{act,recordAction,openActionPast}),'primary hb-quick-record'),
         canHide?button(QUICK_TEXT.hide,()=>hideRow(r),'secondary hb-quick-hide'):null));
       if(r.kind==='ACTION')add(box,actionDetail?.(r.action)??hint('상세를 불러오지 못했어요.'));
       else add(box,el('p',KIND_TEXT[r.h.kind]+(r.h.target.time?' · 목표 '+r.h.target.time:'')+(r.h.target.minutes?' · 목표 '+r.h.target.minutes+'분':'')+(r.h.target.count?' · 목표 '+(r.h.target.per==='WEEK'?'주 ':'하루 ')+r.h.target.count+'회':'')+(r.pinned?' · 오늘 탭 고정':' · 오늘 탭 "더 보기"'),'muted small'),button('이름·고정·순서·보관 바꾸기',()=>openEditor(ctx,st),'secondary'));
@@ -1533,23 +1538,29 @@ function boardScroll(wrap,b,today){
   wrap.addEventListener?.('scroll',()=>{b.scroll={key,left:wrap.scrollLeft};});
   const go=()=>{
     if(b.scroll?.key===key){wrap.scrollLeft=b.scroll.left;return;}
-    const th=wrap.querySelector?.('th.hb-today'),name=wrap.querySelector?.('th.hb-name-col');if(!th||!name)return;
+    const th=wrap.querySelector?.('th.hb-view')??wrap.querySelector?.('th.hb-today'),name=wrap.querySelector?.('th.hb-name-col');if(!th||!name)return;   // V19A: 보는 날 칸이 있으면 그 칸이 보이게
     wrap.scrollLeft=Math.max(0,th.offsetLeft-name.offsetWidth-(wrap.clientWidth-name.offsetWidth)/2+th.offsetWidth);b.scroll={key,left:wrap.scrollLeft};
   };
   const raf=globalThis.requestAnimationFrame;if(typeof raf==='function')raf(go);
 }
 // ---- 기록 탭: 지난 날짜 보기 ----
-export function renderPastDays(root,ctx,st){
+// V19A_HABIT_NAV_IPO_TOGGLE: go를 주면(앱 맨 위 ◀ 날짜 ▶ 막대가 있는 습관 화면) 이 카드 날짜 = 보는 날(date) 하나 — 보는 날이 지난 날일 때만 그리고, ◀ 전날·▶ 다음날·이동·어제도 보는 날을 옮긴다(go, 오늘이면 null).
+// 오늘보다 뒤로는 옮기지 않는다. go가 없으면 예전 그대로(이 카드만의 날짜 st.pastDate, 기본 어제).
+export function renderPastDays(root,ctx,st,{date:viewDate=null,go:goView=null}={}){
   const doc=ctx.document??globalThis.document,{el,add,button,hint,input}=maker(doc);
   const row=(t,d)=>add(el('div',null,'row'),add(el('div',null,'row-main'),el('strong',t),d?hint(d):null));
   const life=ctx.getWhole().life??{habits:[],days:[],subjects:[],exams:null},defs=lifeDefs(life),today=kstDate(ctx.now());
+  const shared=typeof goView==='function';
+  if(shared){if(!dateKeyOK(viewDate)||viewDate>=today)return null;st.pastDate=viewDate;}
   st.pastDate??=shiftDay(today,-1);
   // V7D1: 새 시작 기준 전 날짜는 필터 전 원본(ctx.getRawWhole)에서 읽기만 한다(일기·그날의 방 줄 없음 = 편집·쌓기 단추 없음).
   const before=Boolean(ctx.freshBefore?.(st.pastDate)),rawLife=before?ctx.getRawWhole?.()?.life??null:null;
   const date=st.pastDate,day=(before?rawLife?.days??[]:life.days).find(d=>d.date===date)?.data??null;
   const nameOf=id=>life.habits.find(x=>x.id===id)?.data.name??defs.habits.find(x=>x.id===id)?.name??id;
   const kindOf=id=>(life.habits.find(x=>x.id===id)?.data??defs.habits.find(x=>x.id===id))?.kind??'CHECK';
-  const go=d=>()=>{if(!dateKeyOK(d)){st.message='날짜는 YYYY-MM-DD 형식이어야 합니다.';void ctx.rerender();return;}st.pastDate=d;void ctx.rerender();};
+  const go=d=>()=>{if(!dateKeyOK(d)){st.message='날짜는 YYYY-MM-DD 형식이어야 합니다.';void ctx.rerender();return;}
+    if(shared){if(d>today){st.message=DAY_NAV_TEXT.nextOff;st.error=false;void ctx.rerender();return;}const run=()=>goView(d===today?null:d);void (ctx.perform?ctx.perform(async()=>{run();}):run());return;}   // V19A: 보는 날을 옮긴다(막대와 같은 길)
+    st.pastDate=d;void ctx.rerender();};
   const dateIn=input(date,{inputmode:'numeric',placeholder:'YYYY-MM-DD',maxlength:'10','aria-label':'보고 싶은 날짜'});
   const sec=add(el('section',null,'panel life-past'),el('h2','지난 오늘 카드','panel-title'),hint('쌓은 하루 카드를 날짜별로 봅니다. 읽기만 하며 기록하지 않아요.'),
     add(el('div',null,'buttons'),button('◀ 전날',go(shiftDay(date,-1))),dateIn,button('이동',()=>go(dateIn.value.trim())()),button('▶ 다음날',go(shiftDay(date,1))),button('어제',go(shiftDay(today,-1)))));

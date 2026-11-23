@@ -90,6 +90,10 @@
   --cal-pick-edge:#0C447C;--cal-heat-1:#E6F1FB;--cal-heat-2:#B5D4F4;--cal-heat-3:#85B7EB;--cal-heat-4:#378ADD;--cal-plan-dot:var(--cal-heat-4);
   /* V8W1 (소유자 2026-11-14 "지난 날짜가 연하긴 한데 차이가 약하다"): 지나간 것(날짜·달) = 회색 바탕 + 연한 글자 + 가는 빗금. 글자 대비 바탕 4.1 · 빗금 선 3.3(≥3). 무채색이라 금지 띠 밖 */
   --cal-past-bg:#ECEAE5;--cal-past-line:#D5D1C8;--cal-past-ink:#707070;
+  /* V19B 과목별 연간 계획표(소유자 엑셀 캡처 모양): 달 머리 = 연한 하늘, 과목 이름 칸 = 연한 바탕 + 같은 계열 진한 글자(대비 4.5 이상). 넓은 면은 명도 ≥88%, 겨자·황토·진한 갈색 띠 밖 */
+  --yg-head:#E6F1FB;--yg-head-ink:#1D4E7A;--yg-line:#D9D4C7;--yg-dash:#E2DDD1;--yg-now:#FFF8DF;
+  --yg-goal-bg:#FBF3DC;--yg-kor-bg:#EFE8F8;--yg-kor-ink:#5E3F94;--yg-math-bg:#FCE9DC;--yg-math-ink:#B4461C;--yg-eng-bg:#FBE4E3;--yg-eng-ink:#A8322D;
+  --yg-hist-bg:#E4F3E6;--yg-hist-ink:#2F6B45;--yg-soc-bg:#FFF6CC;--yg-soc-ink:#58590F;--yg-sci-bg:#E3EFFA;--yg-sci-ink:#2F6185;
   /* V12A-4 (소유자 V12): 일정 색 8색(life-plan EVENT_COLORS와 같은 값). 돈 파랑(지출·손실)·빨강(수익)·공부 금과 다른 색, V7C 금지 띠(머스터드·갈색) 밖 */
   --ev-green:#2E9E5B;--ev-teal:#13938C;--ev-lime:#6FA82A;--ev-purple:#8457E0;--ev-plum:#AE4FC0;--ev-pink:#DD5A92;--ev-orange:#EA7F2C;--ev-gray:#77808F;
   --cal-past:repeating-linear-gradient(135deg,var(--cal-past-line) 0 1px,transparent 1px 6px),var(--cal-past-bg);
@@ -3738,3 +3742,133 @@ button.lb-daynav-day:disabled{opacity:.4}
 .hc-head.away .hc-big{color:var(--cal-pick-edge)}
 .hc-today-is{margin:0;font-size:14px;font-weight:600;font-variant-numeric:tabular-nums;color:var(--lb-ink-3)}
 .hc-plan-sum{font-size:14px;color:var(--lb-ink-2);overflow-wrap:anywhere}
+/* ===== 54. V19A 습관 화면 날짜 넘기기 · 공모주 일정 스위치 (life-ui renderHabitBoard viewDay · event-import ipoSwitch, 통제탑 2026-11-23): 성취표의 보는 날 칸·머리 = 막대·띠와 같은 남색 테. 스위치 = 달력 카드 머리의 작은 단추("켜짐/꺼짐" 글자 + aria-checked, 꺼짐은 점선·흐린 글자 = 색만으로 뜻을 전하지 않음). 색은 :root 토큰만(새 색 값 0, 금·빨강 경고 토큰 0), 움직임·nowrap 없음 ===== */
+.hb-date.hb-view{color:var(--cal-pick-edge);box-shadow:inset 0 -3px 0 var(--cal-pick-edge)}
+button.hb-cell.hb-view{outline:2px solid var(--cal-pick-edge);outline-offset:1px}
+.hc-head .lb-ipo-switch{justify-self:start;min-height:44px;font-size:14px}
+.lb-ipo-switch.off{color:var(--lb-ink-3);border-style:dashed}
+/* ===== 55. V19B 과목별 연간 계획표 (life-plan 연간 로드맵 아래, year-grid-ui, 통제탑 2026-11-23): 표 한 장 = 열 13달 × 줄 7개(핵심 목표 낮은 줄 + 과목 6줄 높은 줄). 안쪽 세로줄 = 점선, 가로줄·바깥 테두리 = 실선.
+   달 머리 = 연한 하늘, 과목 이름 칸 = 과목별 연한 바탕 + 같은 계열 글자(:root --yg-* 토큰). 이번 달 열 = 옅은 금 바탕 + 머리 아래 남색 띠, 지난 달 = 0절 "지나간 것"(회색 빗금 + 연한 글자).
+   폰·폴드(≤1000) = 가로로 밀어 보기 + 과목 이름 열 고정(sticky), PC(>1000) = 13달 한 화면. 색은 :root 토큰만(이 절에 색 값 0), 움직임·nowrap 없음 ===== */
+.yg{display:grid;gap:var(--lb-s-1);min-width:0;margin-top:var(--lb-s-3);padding-top:var(--lb-s-3);border-top:1px solid var(--lb-line)}
+.yg-title{margin:0;font-family:var(--lb-font);font-size:18px;font-weight:800;line-height:1.3;color:var(--lb-ink-1)}
+.yg-lead,.yg-note{margin:0}
+.yg-door{display:grid;gap:4px;padding:var(--lb-s-2) var(--lb-s-3);border:1px solid var(--lb-line);border-radius:var(--lb-r-1);background:var(--lb-surface-tint)}
+.yg-door-title{font-size:15px;color:var(--lb-ink-1)}
+.yg-door-line,.yg-door-q{margin:0;color:var(--lb-ink-2)}
+.yg-scroll{min-width:0;overflow-x:auto;border:1px solid var(--yg-line);border-radius:var(--lb-r-1);background:var(--lb-surface-solid)}
+.yg-table{width:100%;min-width:calc(68px + 13 * 92px);table-layout:fixed;border-collapse:separate;border-spacing:0}
+.yg-table th,.yg-table td{padding:4px;border:0;border-bottom:1px solid var(--yg-line);border-left:1px dashed var(--yg-dash);vertical-align:top;text-align:left}
+.yg-table tr>:first-child{border-left:0}
+.yg-table tbody tr:last-child>*{border-bottom:0}
+.yg-corner,.yg-name{position:sticky;left:0;z-index:1;width:68px;border-right:1px solid var(--yg-line)}
+.yg-table tr>.yg-name+td,.yg-table tr>.yg-corner+th{border-left:0}
+.yg-table .yg-corner{background:var(--yg-head);color:var(--yg-head-ink);font-size:12px;font-weight:700;text-align:center;vertical-align:middle}
+.yg-table .yg-mon{background:var(--yg-head);text-align:center;vertical-align:middle;line-height:1.15}
+.yg-mon-year{display:block;font-size:11px;font-weight:600;color:var(--lb-ink-3)}
+.yg-mon-name{display:block;font-size:13px;font-weight:800;color:var(--yg-head-ink);word-break:keep-all}
+.yg-mon.now{box-shadow:inset 0 -3px 0 var(--cal-pick-edge)}
+.yg-mon.now .yg-mon-name{color:var(--cal-pick-edge)}
+.yg-mon.past{background:var(--cal-past)}
+.yg-mon.past :is(.yg-mon-name,.yg-mon-year){color:var(--cal-past-ink)}
+.yg-table .yg-name{font-size:13px;font-weight:800;line-height:1.3;text-align:center;vertical-align:middle;word-break:keep-all}
+.yg-name-goal{background:var(--yg-goal-bg);color:var(--lb-ink-1)}
+.yg-name-kor{background:var(--yg-kor-bg);color:var(--yg-kor-ink)}
+.yg-name-math{background:var(--yg-math-bg);color:var(--yg-math-ink)}
+.yg-name-eng{background:var(--yg-eng-bg);color:var(--yg-eng-ink)}
+.yg-name-hist{background:var(--yg-hist-bg);color:var(--yg-hist-ink)}
+.yg-name-soc{background:var(--yg-soc-bg);color:var(--yg-soc-ink)}
+.yg-name-sci{background:var(--yg-sci-bg);color:var(--yg-sci-ink)}
+.yg-cell{height:112px;background:var(--lb-surface-solid)}
+.yg-row.low .yg-cell{height:48px}
+.yg-cell.now{background:var(--yg-now)}
+.yg-cell.past{background:var(--cal-past)}
+button.yg-cell-btn,button.yg-cell-btn:hover{display:block;width:100%;min-width:0;min-height:36px;margin:0;padding:2px;border:0;border-radius:4px;background:transparent;box-shadow:none;color:var(--lb-ink-2);font-family:var(--lb-font);font-size:12px;font-weight:400;line-height:1.4;text-align:left}
+.yg-row.high button.yg-cell-btn{min-height:84px}
+button.yg-cell-btn:focus-visible{outline:2px solid var(--cal-pick-edge);outline-offset:-2px}
+.yg-text{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:5;overflow:hidden;text-overflow:ellipsis;white-space:pre-line;overflow-wrap:anywhere;word-break:keep-all}
+.yg-row.low .yg-text{-webkit-line-clamp:2}
+.yg-cell.past .yg-text{color:var(--cal-past-ink)}
+.yg-stat{display:block;margin-top:2px;font-size:11px;line-height:1.3;color:var(--lb-ink-3);word-break:keep-all;overflow-wrap:anywhere}
+.yg-before{font-size:11px;color:var(--lb-ink-4)}
+.yg-sheet{display:grid;gap:var(--lb-s-2);min-width:0}
+.yg-sheet-label{display:grid;gap:4px;font-weight:700}
+.yg-sheet-text{width:100%;min-height:9em;resize:vertical;font-family:var(--lb-font);font-size:15px;line-height:1.5}
+.yg-sheet-hint,.yg-sheet-count,.yg-sheet-note{margin:0}
+.yg-sheet-error{margin:0;color:var(--lb-warn);font-weight:700}
+@media(min-width:1001px){.yg-table{min-width:0}.yg-corner,.yg-name{width:64px}.yg-table th,.yg-table td{padding:3px}}
+@media(max-width:600px){.yg-table{min-width:calc(60px + 13 * 88px)}.yg-corner,.yg-name{width:60px;font-size:12px}}
+/* ===== 56. V19C 고정 지출 (돈 탭 하위 탭, fixed-ui, 통제탑 2026-11-23): 이번 달 나갈 돈(최소 ~ 최대) · 카드 결제(다음 결제일 · 이용 기간) · 고정 지출 줄. 색은 :root 토큰만(새 색 값 0, 금·빨강 경고 토큰 0 = 45절부터 끝까지 규칙).
+   이용 기간 확인 필요 · 이용 기간 밖 = 노란 안내 테두리 + 글자(색만으로 뜻을 전하지 않음), 이번 달 없는 줄 = 흐린 글자 + "이번 달 없음" 글자. 칸 배치는 JS가 폭으로 고른다(>1000 2열 · 그 밖 1열, ≤420 줄 단추 두 줄). 움직임·nowrap 없음, 글자 11px 이상 ===== */
+.fixed-page{min-width:0}
+.fixed-page p{overflow-wrap:anywhere}
+.fixed-foot{margin:16px 0 0;padding:10px 12px;border:1px solid var(--lb-line);border-left:4px solid var(--lb-ink-3);border-radius:10px;background:var(--lb-surface-solid);font-size:13px;font-weight:600;line-height:1.45;color:var(--lb-ink-1)}
+.fixed-grid{display:grid;gap:16px;align-items:start;min-width:0}
+.fixed-grid.fixed-cols-2{grid-template-columns:minmax(0,2fr) minmax(0,3fr)}
+.fixed-grid.fixed-cols-1{grid-template-columns:minmax(0,1fr)}
+.fixed-col{display:grid;gap:16px;align-content:start;min-width:0}
+.fixed-card{min-width:0;margin:0}
+.fixed-card p{margin:4px 0}
+.fixed-card .fixed-card-title{margin:0 0 6px;font-size:16px}
+.fixed-total{display:grid;gap:2px;min-width:0;padding:10px 12px;border:1px solid var(--lb-line);border-left:4px solid var(--lb-ink-3);border-radius:10px;background:var(--lb-surface-solid)}
+.fixed-total-label{font-size:13px;font-weight:600;color:var(--lb-ink-3)}
+.fixed-total-value{font-size:26px;line-height:1.25;font-variant-numeric:tabular-nums;overflow-wrap:anywhere;color:var(--lb-ink-1)}
+.fixed-total-foot{color:var(--lb-ink-3)}
+.fixed-groups{display:grid;gap:0;min-width:0;margin-top:8px}
+.fixed-group{display:flex;flex-wrap:wrap;justify-content:space-between;gap:2px 10px;margin:0;padding:6px 0;border-top:1px solid var(--lb-line-soft);font-variant-numeric:tabular-nums}
+.fixed-group:first-child{border-top:0}
+.fixed-group-name{font-weight:600;color:var(--lb-ink-1)}
+.fixed-group-num{min-width:0;overflow-wrap:anywhere;color:var(--lb-ink-1)}
+.fixed-recurring-line{color:var(--lb-ink-1)}
+.fixed-card-list,.fixed-list{display:grid;gap:0;min-width:0}
+.fixed-card-row,.fixed-row{display:grid;gap:4px;min-width:0;padding:10px 0;border-top:1px solid var(--lb-line-soft)}
+.fixed-card-row:first-child,.fixed-row:first-child{border-top:0}
+.fixed-row-head{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 8px;min-width:0}
+.fixed-name{min-width:0;overflow-wrap:anywhere}
+.fixed-tag{display:inline-block;padding:1px 6px;border:1px solid var(--lb-line);border-radius:999px;font-size:11px;font-weight:600;line-height:1.5;color:var(--lb-ink-3)}
+.fixed-tag.fixed-warn,.fixed-tag.fixed-overlap{border-color:var(--lb-warn-line);background:var(--lb-warn-bg);color:var(--lb-ink-1)}
+.fixed-pay-line{font-weight:700;font-variant-numeric:tabular-nums;color:var(--lb-ink-1)}
+.fixed-today-line{font-variant-numeric:tabular-nums;color:var(--lb-ink-1)}
+.fixed-warn-line{padding-left:6px;border-left:3px solid var(--lb-warn-line)}
+.fixed-nums{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 12px;font-variant-numeric:tabular-nums;color:var(--lb-ink-1)}
+.fixed-amount{font-weight:700;overflow-wrap:anywhere}
+.fixed-month,.fixed-next,.fixed-end{font-variant-numeric:tabular-nums;overflow-wrap:anywhere;color:var(--lb-ink-1)}
+.fixed-row.outside .fixed-amount,.fixed-row.outside .fixed-month{color:var(--lb-ink-3)}
+.fixed-row-acts{margin-top:2px}
+.fixed-card-row.compact .fixed-row-acts button,.fixed-row.compact .fixed-row-acts button{flex:1 1 40%}
+.fixed-archived{margin-top:10px;border-top:1px solid var(--lb-line);padding-top:6px}
+.fixed-archived-sum{min-height:44px;padding:8px 0;cursor:pointer}
+.fixed-archived-row{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;justify-content:space-between;padding:6px 0}
+.fixed-door-line{font-weight:700;color:var(--lb-ink-1)}
+.fixed-door-ask{margin-top:8px}
+.fixed-opt{margin-top:0}
+.fixed-sheet-head{font-weight:700;color:var(--lb-ink-1)}
+.fixed-card-preview{padding:6px 10px;border:1px solid var(--lb-line);border-radius:8px;background:var(--lb-surface-solid);font-variant-numeric:tabular-nums;color:var(--lb-ink-1)}
+.fixed-file{display:grid;gap:6px}
+.fixed-import-preview p{overflow-wrap:anywhere}
+.fixed-import-head{font-weight:700;color:var(--lb-ink-1)}
+.fixed-import-rows{margin:6px 0;padding-left:18px}
+.fixed-import-rows li{overflow-wrap:anywhere}
+@media(max-width:420px){.fixed-foot{font-size:12px}.fixed-total-value{font-size:22px}}
+/* ===== 57. V19D 전체 점검 (통제탑 2026-11-23): 폰·폴드(≤600) 글자 12px 이상 · 누르는 곳 40px 이상. 앞 절 규칙은 그대로 두고 이 절에서만 덮는다(같은 선택자 세기 이상, 뒤에 와서 이김).
+   색 값·새 토큰 0, 움직임·nowrap 없음. 표·달력 칸처럼 7칸이 한 줄에 들어가야 하는 격자(달력 날짜·성취표 칸)는 폭을 늘리지 않는다(보고서 "남긴 것") ===== */
+@media(max-width:600px){
+  nav button.nav-item{font-size:12px}
+  .brand small,.pill,.tag,.life-badge,.lb-dday-label,.eyebrow,.rail-label,.save-state-card .state-kicker,footer,nav .nav-en,.rail-bottom small{font-size:12px}
+  .metric-label,.metric-foot,.today-char-tag,.today-char-life,.house-legend,.fin-legend,.plan-heat-legend,.vault-num-label,.vault-num-foot,.vault-num-tag{font-size:12px}
+  button.icon-button{min-width:44px}
+  .lb-dday-chip{min-height:40px}
+  .life-summary-link,.life-summary-quick{min-height:40px}
+  button.lb-chip.life-nosun{min-height:40px}
+  button.life-meal-time{min-height:40px}
+  .plan-nav>button.secondary{min-width:40px}
+  .vault-help>summary,summary.lb-info-mark{min-width:40px}
+}
+.life-note-row{align-items:flex-end}
+.life-daytype{display:grid;gap:2px;flex:1 1 160px;min-width:0}
+.life-daytype-label{color:var(--lb-ink-3)}
+/* 오늘 탭 주 넘기기(‹ 주 글 ›): 폰에서 오늘을 볼 때 숨긴 "오늘로" 빈자리가 폭을 먹어 주 글이 세 줄로 접힘 → ≤420은 빈자리를 빼고 글자 14px(지난 주를 보면 "오늘로"는 그대로 보임) */
+@media(max-width:420px){
+  .hc-nav .hc-today-off{display:none}
+  .hc-nav .hc-range{font-size:14px}
+}

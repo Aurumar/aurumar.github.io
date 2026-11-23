@@ -385,7 +385,7 @@ export const sameFocus=(a,b)=>Boolean(a)===Boolean(b)&&(!a||a.running===b.runnin
 // 읽는 쪽(비서단) 규칙: focus.running이 true여도 exported_at이 FOCUS_STALE_MS(10분)보다 오래됐으면 "앱 꺼짐 · 모름"으로 본다.
 export const FOCUS_REFRESH_MS=5*60000,FOCUS_STALE_MS=10*60000;
 export const focusStale=(last,nowIso)=>Boolean(last?.focus?.running)&&!(Date.parse(nowIso)-Date.parse(last.exported_at)<FOCUS_REFRESH_MS);
-export function widgetStatusOf({life=null,study=null,fin=null,money=null,now,device='PC',title=null,lastSyncAt=null,marks=null,planStorage=null,timer=null,events=null}){
+export function widgetStatusOf({life=null,study=null,fin=null,money=null,now,device='PC',title=null,lastSyncAt=null,marks=null,planStorage=null,timer=null,events=null,hideEvent=null}){   // V19A: hideEvent = 앱이 빼 달라는 일정(공모주 일정 꺼짐), 없으면 그대로
   const at=isoOf(now);if(!at)throw new Error('BAD_NOW');
   const today=kstDate(at),diaryDay=diaryOpenDate(at);
   const ach=life?guard(()=>achieve({life,study,fin,today,money})):null,top=ach?.levels?.[ach.topArea]??null;
@@ -396,7 +396,7 @@ export function widgetStatusOf({life=null,study=null,fin=null,money=null,now,dev
     bricks_total:ach?guard(()=>studyBricks(ach.weeks)+smallWeight(ach.weeks)):null,bricks_week:ach?.currentWeek?.value??null,streak_days:ach?.streak?.days??null,
     diary_done:Boolean(day?.diary),plan_done:plan?.achievedMarked??plan?.achieved??null,plan_total:plan?.planned??null,last_sync_at:isoOf(lastSyncAt),
     bricks_today:ach?.todayDay?.value??null,bricks_goal_day:ach?.goalBricks??null,focus_min_by_hour_7d:guard(()=>focusMinByHour(study,today)),focus:focusFromTimer(timer),
-    dday:life?guard(()=>widgetDday(lifeDefs(life).exams,today)):null,events:guard(()=>widgetEvents(events,today))};
+    dday:life?guard(()=>widgetDday(lifeDefs(life).exams,today)):null,events:guard(()=>widgetEvents(typeof hideEvent==='function'&&Array.isArray(events)?events.filter(e=>!hideEvent(e)):events,today))};
 }
 // FIX58Q (HUNT55 HS2): 잠금·로그아웃 때 바로 덮어쓰는 빈 숫자 파일. 칸은 지금 WIDGET_FILE_KEYS 전부: 숫자·칭호·마지막 동기화·EXP1 새 3칸은 null, 일기 false. 어느 프로필의 숫자도 싣지 않는다.
 export function widgetLockedStatus({now,device='PC'}){return widgetStatusOf({now,device});}

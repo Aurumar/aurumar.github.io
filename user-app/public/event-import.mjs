@@ -415,7 +415,7 @@ export function createIpoAuto({surface,ready,request,events,save,ops=()=>null,ex
     }finally{running=false;try{onStatus();}catch{/* 화면 갱신 실패는 무시 */}}
   }
   async function toastTick(at){
-    if(!send||!ipoSettings(storage).toast)return;
+    if(!send||!ipoSettings(storage).toast||!ipoShown(storage))return;   // V19A: 공모주 일정을 꺼 두면 PC 알림도 보내지 않는다(켜면 그날 안에 다시 울림)
     const today=kstParts(at).date;let list;try{list=events();}catch{return;}
     for(const body of ipoToastsDue(list,at,loadFired(storage))){
       const r=retry.get(body.stage);if(r&&r.date===today&&(r.settled||at<r.after))continue;
@@ -489,4 +489,32 @@ export function renderIpoAutoSettings(root,ctx){
   }
   h.add(sec,h.el('p',IPO_AUTO_TEXT.note,'muted small'));
   paint();h.add(root,sec);return sec;
+}
+
+// ===== V19A_HABIT_NAV_IPO_TOGGLE (통제탑 2026-11-23, 소유자 "공모주 일정 켜기·끄기 버튼을 활성화해서 끄기를 누르면 공모주가 일정에 안 보이게"): 공모주 일정 보이기 스위치 =====
+// 공모주 일정 = 가져온 일정(표시 줄 "[가져옴] 출처 #번호") 중 종류가 공모주인 것(자동 가져오기가 만든 일정은 모두 이 모양). 사람이 직접 만든 일정은 종류가 공모주여도 그대로 보인다.
+// 끄면 앱이 그리는 일정(달력·오늘·다가오는 일정·위젯·Fold 거울)과 알림(Fold 로컬·PC)에서 뺀다. 기록·자동 가져오기·장부는 그대로(지우지 않음) → 켜면 바로 다시 보이고 알림도 다시 맞춘다.
+// 저장 = 이 기기 설정 lb.ipo.show(기본 켜짐, false일 때만 꺼짐). 저장소가 막히면 이번 실행 동안만(readStore·writeStore 같은 길). 새 기록 종류·새 칸 0.
+export const IPO_SHOW_KEY='lb.ipo.show';
+export const IPO_SHOW_TEXT=Object.freeze({title:'공모주 일정',on:'공모주 일정 켜짐',off:'공모주 일정 꺼짐',setting:'달력·오늘 화면·위젯에 공모주 일정 보이기',
+  note:'끄면 공모주 일정과 공모주 알림(PC·Fold)이 보이지 않아요. 일정 기록과 자동 가져오기는 그대로라 켜면 바로 다시 보여요. (이 기기 설정)'});
+export function isIpoEvent(x){
+  const d=x?.data??x;if(!d||typeof d.notes!=='string')return false;
+  return importMark(d.notes)!==null&&splitEventNotes(d.notes).kind===IPO_KIND;
+}
+export const ipoShown=storage=>readStore(storage,IPO_SHOW_KEY)!==false;
+export function setIpoShown(storage,on){writeStore(storage,IPO_SHOW_KEY,Boolean(on));return Boolean(on);}
+// 일정 목록(기록 [{entityId,data}] 또는 달력 줄 [{eventId,notes,…}])에서 켜져 있으면 그대로, 꺼져 있으면 공모주 일정만 뺀 새 목록.
+export const ipoVisible=(list,on)=>on||!Array.isArray(list)?list:list.filter(e=>!isIpoEvent(e));
+// 달력 카드 머리 스위치(누르면 바로 바뀜). changed(on) = 앱이 다시 그리고 알림·위젯·거울을 맞춘다.
+export function ipoSwitch({button},{storage,changed=()=>{}}){
+  const on=ipoShown(storage),b=button(on?IPO_SHOW_TEXT.on:IPO_SHOW_TEXT.off,()=>{changed(setIpoShown(storage,!on));},'secondary lb-ipo-switch'+(on?' on':' off'));
+  b.setAttribute('role','switch');b.setAttribute('aria-checked',String(on));b.dataset.ipoShow=on?'1':'0';
+  return b;
+}
+// 설정 칸(모든 기기): 같은 이 기기 설정을 켜고 끈다.
+export function renderIpoShowSettings(root,{h,kit,storage,changed=()=>{}}){
+  const sec=h.add(h.el('section',null,'panel ipo-show-settings'),h.el('h2',IPO_SHOW_TEXT.title,'panel-title'));sec.id='ipo-show-settings';
+  h.add(sec,h.add(h.el('div',null,'native-row'),kit.toggle(IPO_SHOW_TEXT.setting,ipoShown(storage),v=>{changed(setIpoShown(storage,Boolean(v)));})),h.el('p',IPO_SHOW_TEXT.note,'muted small'));
+  h.add(root,sec);return sec;
 }

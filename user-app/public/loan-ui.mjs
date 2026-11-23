@@ -4,6 +4,7 @@
 // 문구는 사실만(잔액 · 금리 · 이자 · 만기 · 한도 사용). 상환·투자·대출 권유 문구 0. 맨 아래 고정 문구.
 import {loanView,LOAN_KINDS,LOAN_KIND_TEXT,LOAN_MAX,LOAN_NAME_MAX,LOAN_LENDER_MAX,LOAN_NOTE_MAX,wonText,rateText,usageText,parseRateInput,parseLoanWon,loanDraft,loanPut,loanSetBalance,loanSetRate,loanSetActive,parseLoanImport,loanImportPlan,validateLoanBook,loanStable} from './loan-model.mjs';
 
+const eulReul=s=>{const c=[...String(s)].at(-1)?.charCodeAt(0)??0;return c>=0xAC00&&c<=0xD7A3?((c-0xAC00)%28?'을':'를'):'을(를)';};   // V19D: 받침에 맞춘 조사(한글로 안 끝나면 을(를))
 export const LOAN_FIXED_TEXT='이 화면은 내가 넣은 잔액 · 금리로 계산한 판단 자료이며 금융 자문이 아닙니다.';
 export const LOAN_DOOR_TEXT=Object.freeze({
   title:'대출 기록 켜기',
@@ -11,7 +12,7 @@ export const LOAN_DOOR_TEXT=Object.freeze({
   why:'켜기 전에는 이 기기에서 대출 기록을 쓰지 않아요(옛 앱 기기 보호). 다른 기기에서 켜고 기록하면 그 기록을 받는 순간 이 기기도 자동으로 열려요.',
   ask:'PC · 노트북 · Fold · iPad 4기기 모두 r87 이상인가요? 켜면 이 기기부터 대출 기록을 쓸 수 있어요.',
 });
-export const LOAN_SORT_TEXT='금리 높은 대출 먼저 보기 · 금리 높은 순';
+export const LOAN_SORT_TEXT='금리 높은 대출부터 보여요';   // V19D: 같은 말 두 번(… 먼저 보기 · 금리 높은 순) → 한 번
 export const LOAN_EMPTY_TEXT='대출을 넣으면 총 잔액 · 가중 평균 금리 · 이번 달 예상 이자가 여기에 보여요.';
 export const LOAN_INEXACT_TEXT='정확한 금리 확인 필요';
 export const LOAN_CALC_TEXT='이자 = 잔액 × 연 금리 ÷ 12(원 단위 내림) · 대출마다 넣은 잔액 기준일 값';
@@ -211,7 +212,7 @@ export function loanRateForm(root,ctx){
 export function loanCloseForm(root,ctx){
   const {h,raw}=ctx,{el,add}=h,old=findLoan(raw,ctx.id),on=ctx.active===true;
   if(!old){add(root,el('p',ERROR_TEXT.LOAN_UNKNOWN,'empty'));return async()=>{throw fail('LOAN_UNKNOWN');};}
-  add(root,el('p',on?old.name+'을(를) 다시 진행 중 목록에 보여요.':old.name+'을(를) 끝낸 대출로 옮겨요. 지우지 않고 보관해요(다시 보이기 가능).','loan-sheet-head'),
+  add(root,el('p',on?old.name+eulReul(old.name)+' 다시 진행 중 목록에 보여요.':old.name+eulReul(old.name)+' 끝낸 대출로 옮겨요. 지우지 않고 보관해요(다시 보이기 가능).','loan-sheet-head'),
     el('p','합계에는 진행 중인 대출만 넣어요 · '+LOAN_SAVE_NOTE,'muted small'));
   return async()=>commit(ctx,loanSetActive(raw.loans,old.id,on),(on?'다시 보임 · ':'끝냄(보관) · ')+old.name);
 }

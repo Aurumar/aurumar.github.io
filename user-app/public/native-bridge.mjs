@@ -33,7 +33,8 @@ export const NATIVE_TEXT=Object.freeze({
   estimate:'예상',estimateNote:'알림에 적힌 예상 금액이에요(해외 결제 원화 환산 등) — 카드 청구 금액을 확인한 뒤 넣으세요.',
   payAppsTitle:'결제 알림 앱 후보',
   payAppsRule:'목록 밖 앱이 금액과 결제·승인·출금·사용이 들어간 알림을 올리면 앱 이름만 여기 7일 동안 보여요(알림 내용·금액·가맹점은 저장하지 않아요). 켠 앱은 다음 결제 알림부터 "Fold 결제"에 떠요. 결제 알림을 보내는 앱만 켜세요. 이 기기 설정이라 다른 기기로 가지 않아요.',
-  payAppsEmpty:'최근 7일 동안 결제 알림처럼 보이는 다른 앱 알림이 없었어요.',
+  payAppsHint:'알림을 띄우지 않는 앱은 후보에 생기지 않아요 · 그 앱의 결제 알림(푸시)을 먼저 켜세요 · 문자·알림톡으로 오는 결제는 읽지 못해요',
+  payAppsEmpty:'아직 후보가 없어요 — 최근 7일 동안 결제 알림처럼 보이는 다른 앱 알림이 없었어요. 카드·결제 앱에서 결제 알림(푸시)을 켜고 결제하면 7일 안에 여기 생겨요.',
   payAppNotCandidate:'7일이 지나 후보에서 빠졌어요 — 그 앱에서 결제 알림이 다시 오면 켤 수 있어요',
   payAppTooMany:'켤 수 있는 앱은 30개까지예요 — 다른 앱을 끈 뒤 켜 주세요',
   noticePerm:'알림 권한이 필요해요 — 허용한 뒤 다시 켜 주세요.',
@@ -466,6 +467,12 @@ export function createNativeBridge({native=globalThis.LifeBrickNative,storage,no
       if(p.lastFull===args?.today)return {state:'SKIPPED'};
       return api.mirrorSync(args);
     },
+    // V19A_HABIT_NAV_IPO_TOGGLE: 보일 일정이 바뀌었을 때(공모주 일정 켜기·끄기) 오늘 맞춘 표시를 지우고 2주치를 다시 맞춘다(빠진 일정은 지움, mirrorDaily와 같은 길). 꺼져 있으면 다리 호출 0.
+    mirrorRefresh(args){
+      const p=api.mirrorPrefs();if(!p.on)return {state:'OFF'};
+      if(p.lastFull!==null){p.lastFull=null;writeJson(store,NATIVE_KEYS.mirror,p);}
+      return api.mirrorDaily(args);
+    },
   };
   return api;
 }
@@ -519,7 +526,7 @@ export function payDraftBody({h,br,formatWon,onAdd,onDiscard,recurringName=null,
 const PAY_APP_ERROR_TEXT=Object.freeze({NOT_CANDIDATE:NATIVE_TEXT.payAppNotCandidate,TOO_MANY:NATIVE_TEXT.payAppTooMany});
 function renderPayApps(sec,{h,br,kit,status,rerender}){
   const apps=br.payApps();if(!apps)return;
-  h.add(sec,h.el('h3',NATIVE_TEXT.payAppsTitle),h.el('p',NATIVE_TEXT.payAppsRule,'muted small'));
+  h.add(sec,h.el('h3',NATIVE_TEXT.payAppsTitle),h.el('p',NATIVE_TEXT.payAppsRule,'muted small'),h.el('p',NATIVE_TEXT.payAppsHint,'small native-pay-hint'));   // V19D: 후보가 안 생기는 이유(앱 알림 꺼짐·문자 결제) 한 줄
   if(!apps.length){h.add(sec,h.el('p',NATIVE_TEXT.payAppsEmpty,'muted small'));return;}
   for(const a of apps){
     const row=h.el('div',null,'native-row native-pay-app');

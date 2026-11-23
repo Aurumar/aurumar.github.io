@@ -126,7 +126,7 @@ export const wonText=n=>{const v=BigInt(n),neg=v<0n,s=String(neg?-v:v);return (n
 // 소수 글 → "1,234.5"(정수 부분만 쉼표, 소수는 넣은 그대로)
 export const decText=s=>{if(s===null||s===undefined)return '—';const [a,b]=String(s).split('.');return wonText(a)+(b?'.'+b:'');};
 // 비중 bp → "12.3%"(소수 첫째 자리 내림)
-export const shareText=bp=>bp===null||bp===undefined?'—':Math.floor(bp/10)/10+'%';
+export const shareText=bp=>bp===null||bp===undefined?'—':Math.floor(bp/100)+'.'+Math.floor(bp%100/10)+'%';   // V19D: 16% → 16.0%(다른 줄 38.9%와 같은 자리 수)
 const dayNo=d=>Math.round(Date.parse(d+'T12:00:00Z')/86400000);
 
 // ---- 계산(투영, 저장 0) ----

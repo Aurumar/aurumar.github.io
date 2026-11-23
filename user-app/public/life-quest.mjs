@@ -194,7 +194,7 @@ export function renderMonthGoals(ctx,{ym,ach,today}){
 }
 
 // ---- 새 기록 화면(FIX46B, D46 4.2·6.1·6.2). 앱이 포트로 넘겨 설정·계획 탭에 그린다. 화면 규칙: DOM 생성 함수만. 쓰기는 시트의 "저장" 버튼에서 위 저장 함수로만 ----
-export const DOOR_TITLE='새 기록 (모의고사·주간 목표) · 일기',DOOR_BUTTON='4기기 업데이트 확인하고 켜기',DOOR_WAIT='4기기 업데이트 뒤 켜기';
+export const DOOR_TITLE='새 기록 (모의고사·주간 목표) · 일기',DOOR_BUTTON='4기기 업데이트 확인하고 켜기',DOOR_WAIT='4기기를 r48 이상으로 올린 뒤 더보기 › 설정에서 켜기';   // V19D: 몇 버전·어디서 켜는지(돈 탭 문 안내와 같은 틀)
 export const DOOR_CONFIRM='PC·노트북·Fold·iPad를 모두 r48 이상으로 올렸나요? 켜면 옛 버전 앱은 이 기록을 만나면 멈춥니다(지워지지는 않음)';
 const doorOf=ctx=>{const w=ctx.getWhole();return recordsDoorState({life:w?.life??null,study:w?.study??null,storage:storageOf(ctx)});};
 export const recordsOpen=ctx=>doorOf(ctx).open;

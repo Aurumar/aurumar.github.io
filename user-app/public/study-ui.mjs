@@ -294,7 +294,7 @@ export function renderStudy(root,ctx,st){
   const bookRef=add(el('div',null,'study-ref-book'),field('책 이름',mBook),chips,field('쪽',mPage),field('번호',mItem));
   const showRef=()=>{const on=mProv.value===BOOK_TAG;plainRef.hidden=on;bookRef.hidden=!on;};
   mProv.addEventListener('change',showRef);showRef();
-  add(mis,el('h3','오답 추가','panel-title'),field('과목',mSub),field('출처',mProv),bookOpen?null:hint('시중 문제집 출처 · 4기기 업데이트 뒤 켜기'),plainRef,bookRef,field('틀린 이유',mCode),field('증거',mEv),field('메모',mNote),field('첫 복습일',mDue),
+  add(mis,el('h3','오답 추가','panel-title'),field('과목',mSub),field('출처',mProv),bookOpen?null:hint('시중 문제집 출처 · 4기기를 r48 이상으로 올린 뒤 더보기 › 설정에서 켜기'),plainRef,bookRef,field('틀린 이유',mCode),field('증거',mEv),field('메모',mNote),field('첫 복습일',mDue),
     button('오답 넣기',act(async()=>{
       st.near='mistake';const reviewDue=mDue.value.trim(),isBook=mProv.value===BOOK_TAG,ref=isBook?bookRefFrom(mPage.value,mItem.value):itemRefFrom(mProv.value,mNum.value);
       if(ref===null){const e=new Error('STUDY_BOOK_REF');e.code='STUDY_BOOK_REF';throw e;}

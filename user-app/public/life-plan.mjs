@@ -1159,7 +1159,9 @@ export function renderHomeCal(root,ctx,st){
   const date=st.date??today,m0=mondayOf(date),monday=dateKeyOK(m0)?m0:date,rerender=()=>void ctx.rerender();
   const pick=d=>{if(!dateKeyOK(d))return;st.date=d===today?null:d;st.month=null;st.nav=false;rerender();};   // 날짜 칸을 직접 누름 = 그날 하루 기록
   const step=d=>{if(!dateKeyOK(d))return;st.date=d===today?null:d;st.month=null;st.nav=true;rerender();};   // V12FIX H-2: 주 넘기기 = 목록만(오늘 카드 그대로)
-  const defs=lifeDefs(life),subjects=subjectMap(defs),weekCal=hc?.read?.({mode:'7_DAY',date:monday})??null;
+  // V19A_HABIT_NAV_IPO_TOGGLE: 앱이 hc.ipo를 주면 머리에 공모주 일정 스위치(node), 꺼져 있으면 읽은 일정에서 공모주 일정을 뺀다(hide). 없으면 예전 그대로.
+  const ipoHide=typeof hc?.ipo?.hide==='function'?hc.ipo.hide:null,readCal=q=>{const c=hc?.read?.(q)??null;return ipoHide&&c&&Array.isArray(c.events)?{...c,events:c.events.filter(e=>!ipoHide(e))}:c;};
+  const defs=lifeDefs(life),subjects=subjectMap(defs),weekCal=readCal({mode:'7_DAY',date:monday});
   const out=el('section',null,'panel home-cal');out.id='home-cal';
   // V8W1-2: 맨 위 큰 글씨 "11월 14일 토요일"(언제나 오늘) + 진행 띠 2개(이번 달 · 올해: 지난 날 회색 빗금 · 오늘 금 · 남은 날 흰 칸)
   // V18C_DAY_NAV_POLISH: 앱이 맨 위 ◀ 날짜 ▶ 막대를 그릴 때(hc.dayView)만 — 지난 날을 보는 중(날짜 칸을 눌렀거나 막대로 옮김 = nav 아님)이면 큰 제목 = 보는 날, 그 아래 작은 글자 "오늘은 11월 21일(토)".
@@ -1167,7 +1169,7 @@ export function renderHomeCal(root,ctx,st){
   const viewPast=Boolean(hc?.dayView)&&st.date!==null&&!st.nav&&date<today;
   const th=homeTodayHead(today),big=el('h2',viewPast?homeTodayHead(date).text:th.text,'hc-big');
   if(viewPast)big.dataset.date=date;else big.setAttribute('aria-current','date');
-  add(out,add(el('div',null,'hc-head'+(viewPast?' away':'')),big,viewPast?el('p',HOME_CAL_VIEW_TEXT.todayIs(today),'hc-today-is'):null,progRow(h,th.month,'m'),progRow(h,th.year,'y')));
+  add(out,add(el('div',null,'hc-head'+(viewPast?' away':'')),big,viewPast?el('p',HOME_CAL_VIEW_TEXT.todayIs(today),'hc-today-is'):null,progRow(h,th.month,'m'),progRow(h,th.year,'y'),hc?.ipo?.node?.()??null));
   const ymOf=()=>typeof st.month==='string'&&/^\d{4}-\d{2}$/.test(st.month)?st.month:date.slice(0,7),openYear=()=>{st.year=Number(ymOf().slice(0,4));rerender();};
   // V8W1-4: 연간 달력이 열려 있으면 띠·펼친 달 대신 그것을 보인다(아래 고른 날 목록은 그대로).
   if(Number.isInteger(st.year)&&st.year>=1&&st.year<=9999){
@@ -1202,7 +1204,7 @@ export function renderHomeCal(root,ctx,st){
     // 달력 펼치기: 계획 탭 날짜 달력(dateGrid)과 같은 칸·같은 코드, 월요일 시작, 앞뒤 달 흐린 날짜. 칸을 누르면 그 날짜 목록.
     if(st.open){
       const ym=ymOf(),moveMonth=n=>{const m=shiftMonth(ym,n);if(!/^\d{4}-\d{2}$/.test(m))return;st.month=m;rerender();};
-      const monthCal=hc?.read?.({mode:'MONTH',date:ym+'-01'})??null,data={life,study,ach:achieve({life,study,today}),today,exams:defs.exams,subjects};
+      const monthCal=readCal({mode:'MONTH',date:ym+'-01'}),data={life,study,ach:achieve({life,study,today}),today,exams:defs.exams,subjects};
       // 달 머리 "2026년 11월"은 누르면 연간 달력(V8W1-4). 칸·◀▶는 계획 탭 navRow와 같은 클래스.
       const label=button(ym.slice(0,4)+'년 '+Number(ym.slice(5,7))+'월',openYear,'secondary plan-nav-label hc-ym');label.setAttribute('aria-label',ym.slice(0,4)+'년 '+Number(ym.slice(5,7))+'월 · '+HOME_CAL_TEXT.yearOpen);
       add(out,add(el('div',null,'hc-month'),add(el('div',null,'plan-nav'),button('◀',()=>moveMonth(-1),'secondary'),label,button('▶',()=>moveMonth(1),'secondary')),...dateGrid(h,{...ctx,planCal:{events:monthCal?.events??[],failed:Boolean(monthCal?.failed),outer}},st,data,ym,{pick,selected:date,tail:true,weeks:true})));
@@ -1300,6 +1302,17 @@ export function roadmapModel(data,start,storage=null,draft=null){
   const end=months.at(-1).ym;
   return {start,end,months,weeks,segments,flags,n,goal:data.ach.goalBricks,now:weeks.find(w=>w.state==='NOW')?.monday??null};
 }
+// V19B: 달마다 과목별 {plans: 하루 계획(PLAN_DAY) 줄 수, bricks: 쌓은 벽돌(조각 0.5)} — 과목별 연간 계획표 칸 아래 작은 글. 계산만(쓰기 0), 쌓지 않은 오늘 초안은 넣지 않는다.
+export function roadSubjectStats({life=null,ach},months){
+  const weeks=weekIndex(ach),out=new Map();
+  for(const mo of months){
+    const first=mo.ym+'-01',last=mo.ym+'-'+String(daysInMonth(mo.ym)).padStart(2,'0'),c=new Map(),at=id=>{let s=c.get(id);if(!s){s={plans:0,bricks:0};c.set(id,s);}return s;};
+    for(const p of life?.plans??[])if(p.date>=first&&p.date<=last)for(const x of p.data?.items??[])if(typeof x?.subjectId==='string')at(x.subjectId).plans++;
+    for(let d=first;d<=last;d=shiftDay(d,1))for(const [id,s] of actualOf(weeks,d).bySubject)at(id).bricks+=s.value;
+    out.set(mo.ym,c);
+  }
+  return out;
+}
 export const roadLabel=m=>m.start.slice(0,4)+'년 '+Number(m.start.slice(5,7))+'월 ~ '+m.end.slice(0,4)+'년 '+Number(m.end.slice(5,7))+'월';
 export const roadPickOf=(st,m)=>typeof st.roadPick==='string'&&m.weeks.some(w=>w.monday===st.roadPick)?st.roadPick:m.now??m.weeks[0]?.monday??null;
 // 고른 주의 날마다 계획(오늘 카드·오늘 탭 목록과 같은 homeDayPlans 규칙: 안 함 · 조각 · 완료 n장, 오지 않은 날은 "계획").
@@ -1329,7 +1342,7 @@ function yearView(h,ctx,st,data){
   const move=(ym,picked=true)=>{choosePlanDate(st,'year',ym,picked);st.roadPick=null;void ctx.rerender();};
   add(out,navRow(h,roadLabel(m),()=>move(shiftMonth(start,-12)),()=>move(shiftMonth(start,12)),()=>move(home,false),'이번 사이클',start===home));
   const csat=m.flags.find(f=>f.csat);
-  add(out,el('p','1년 로드맵 · '+(csat?csat.name+' '+short(csat.date)+'까지 ':'')+m.weeks.length+'주 · 주 칸을 누르면 아래에 그 주 계획','muted small rm-lead'));
+  add(out,el('p','1년 로드맵 · '+m.months.length+'달 표 '+m.weeks.length+'주'+(csat?' · '+csat.name+' '+short(csat.date):'')+' · 주 칸을 누르면 아래에 그 주 계획','muted small rm-lead'));   // V19D: "수능까지 56주"로 읽혀 남은 주(수능까지 탭 51주)와 달라 보임 → 표 전체 주 수임을 밝힘
   // 표: 가로 스크롤 상자(1280 폭은 한눈에, 좁은 폭은 칸 최소 폭에서 밀어 보기). 시기 띠·깃발은 칸과 같은 비율(SVG x %)이라 주 칸과 줄이 맞는다.
   const scroll=el('div',null,'rm-scroll'),table=el('div',null,'rm-table');table.setAttribute('role','group');table.setAttribute('aria-label',roadLabel(m)+' 주 표, 칸 = 주, 누르면 아래에 그 주 계획');
   const row=el('div',null,'rm-months');
@@ -1349,6 +1362,9 @@ function yearView(h,ctx,st,data){
   }
   add(scroll,add(table,roadPhaseSvg(h,m),row,roadFlagSvg(h,m)));
   add(out,scroll,el('p','위 띠 = 시기(기본기·실력·실전·파이널) · ★ = 시험 · 칸 숫자 = 그 달 몇째 주 · ● = 계획 있음 · 칸 아래 막대 = 그 주 벽돌(하루 목표 '+barsText(m.goal)+' × 7일 대비)','muted small rm-note'));
+  // V19B: 바로 아래 과목별 연간 계획표(같은 13달 · 같은 사이클). 표·칸 시트·저장은 앱이 넘긴 ctx.yearGrid(year-grid-ui)가 한다 — 이 파일의 쓰기 길은 그대로 1곳.
+  const grid=ctx.yearGrid?.({start:m.start,months:m.months.map(mo=>({ym:mo.ym,year:mo.year,month:mo.month,state:mo.state})),today,stats:roadSubjectStats(data,m.months)})??null;
+  if(grid)add(out,grid);
   // 아래: 고른 주 계획(날마다). 계획 넣기·고치기는 "주 보기에서 고치기"(같은 주 격자).
   const w=m.weeks.find(v=>v.monday===pick);
   if(w){
