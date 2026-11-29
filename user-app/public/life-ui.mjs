@@ -193,7 +193,13 @@ export async function prepareLife(ctx,st,gone=()=>false){
 // 임시 저장(봉인) 모드·잠김이면 자동으로 쌓지 않는다(줄에 "아직 안 쌓은 입력"이 보이고 직접 쌓을 수 있다). 앱이 ctx.autoStack을 켜야만 동작한다(시험·옛 경로는 그대로).
 // EXP1 (통제탑 결정): 기다림 60초 → 300초(5분). 금고 연산은 평생 10,000이라 하루 5~10회면 3년 안에 닿는다. 아침에 몰아 누르는 입력을 한 번에 묶는다.
 export const AUTO_STACK_MS=300000;
-export const AUTO_STACK_TEXT=Object.freeze({soon:'5분 안에 자동으로 쌓여요',line:n=>'아직 안 쌓은 입력 '+n+'개',now:'지금 쌓기',held:'임시 저장 모드라 자동으로 쌓지 않아요'});
+export const AUTO_STACK_TEXT=Object.freeze({soon:'5분 안에 자동으로 쌓여요',line:n=>'아직 안 쌓은 입력 '+n+'개',now:'지금 쌓기',held:'임시 저장 모드라 자동으로 쌓지 않아요',quick:'몇 초 안에 자동으로 쌓여요'});
+// V23A A (소유자 2026-11-29 "입력이 이 화면에만 있어요"): 임시 저장 상자가 없는 표면(메모리 초안, PC 앱 APP_SHELL — 프로필 목록에 accountId·vaultId가 없어
+// 상자 scope가 없고, 창 주소의 포트가 실행마다 바뀌어 IndexedDB를 다시 열 수도 없다)에서는 5분을 기다리지 않고 입력이 멈춘 뒤 짧게(앱이 넘긴 ctx.memoryStackMs ≤ 5초) 쌓는다.
+// 쌓는 길·연산 단위는 그대로(그날 카드 1장). 앱이 memoryStackMs(ctx 또는 오늘 상태 st)를 넘기지 않으면(시험·옛 경로) 예전처럼 5분.
+export const AUTO_STACK_MEMORY_MAX_MS=5000;
+const memoryMs=(ctx,st)=>Number.isFinite(ctx?.memoryStackMs)?ctx.memoryStackMs:st?.memoryStackMs;
+const memoryQuick=(ctx,st)=>{const ms=memoryMs(ctx,st);return st?.ports?.persistent===false&&Number.isFinite(ms)&&ms>0&&ms<=AUTO_STACK_MEMORY_MAX_MS&&pendingStackCount(st)>0;};
 export function clearAutoStack(st){if(!st)return;if(st.autoTimer)(globalThis.clearTimeout)(st.autoTimer);st.autoTimer=null;st.autoKey=undefined;}
 // FIX70 (HUNT67 O1, 통제탑 2026-11-11): 기다림은 "마지막 입력(초안 변경) 뒤 5분"이다. key = 지금 쌓지 않은 입력의 내용(오늘·공부·지난 날 초안 카드 +
 // 앱이 넘기는 건강·계획 초안, ctx.pendingKey). 같은 key로 다시 부르면(화면 다시 그리기·탭 이동·동기화 뒤 다시 그리기) 도는 기다림을 다시 시작하지 않고
@@ -207,7 +213,7 @@ export function scheduleAutoStack(ctx,st,run,key=autoStackKey(ctx,st)){
   if(ctx.autoStack&&st.autoTimer&&key!==null&&st.autoKey===key){st.autoRun=run;return;}   // FIX70 (O1): 입력이 그대로면 기다림 그대로
   clearAutoStack(st);if(!ctx.autoStack)return;
   st.autoKey=key;st.autoRun=run;
-  const id=globalThis.setTimeout(()=>{st.autoTimer=null;st.autoKey=undefined;if(ctx.locked?.())return;void (async()=>{try{if(await ctx.draftMode?.()){st.autoHeld=true;await ctx.rerender?.();return;}}catch{return;}st.autoHeld=false;(st.autoRun??run)();})();},AUTO_STACK_MS);
+  const id=globalThis.setTimeout(()=>{st.autoTimer=null;st.autoKey=undefined;if(ctx.locked?.())return;void (async()=>{try{if(await ctx.draftMode?.()){st.autoHeld=true;await ctx.rerender?.();return;}}catch{return;}st.autoHeld=false;(st.autoRun??run)();})();},memoryQuick(ctx,st)?memoryMs(ctx,st):AUTO_STACK_MS);
   id?.unref?.();st.autoTimer=id;
 }
 // 쌓지 않은 하루 카드 수(오늘 카드 초안 + 오늘 공부 초안 + 어제 이전 초안 날짜). 화면 어디서나 보이는 줄이 쓴다.
@@ -447,7 +453,7 @@ export function renderLifeToday(root,ctx,st){
   const stackXp=preview?preview.todayXp-ach.todayXp:0;
   if(stackXp>0){stackBtn.setAttribute('aria-label','오늘 쌓기, 예상 +'+stackXp+' XP');add(stackBtn,el('span','+'+stackXp+' XP','life-stack-xp'));}
   // V6F: 쌓지 않은 입력이 있으면 입력이 멈춘 뒤 같은 "오늘 쌓기"를 자동으로 한 번(앱이 ctx.autoStack을 켰을 때). 한 줄 입력을 치는 동안은 기다림을 다시 시작한다.
-  const pendingNow=dirty||studyDirty,autoText=ctx.autoStack&&pendingNow?' · '+(st.autoHeld?AUTO_STACK_TEXT.held:AUTO_STACK_TEXT.soon):'';
+  const pendingNow=dirty||studyDirty,autoText=ctx.autoStack&&pendingNow?' · '+(st.autoHeld?AUTO_STACK_TEXT.held:memoryQuick(ctx,st)?AUTO_STACK_TEXT.quick:AUTO_STACK_TEXT.soon):'';
   // FIX70 (O1): 다시 그리기만으로는 기다림을 다시 시작하지 않는다(같은 입력 = 같은 key). 앱(ctx.pendingKey)은 오늘 카드 밖 입력도 세므로 예약 지우기는 앱의 줄이 한다.
   if(pendingNow)scheduleAutoStack(ctx,st,()=>stackBtn.click());else if(!ctx.pendingKey)clearAutoStack(st);
   note.addEventListener('input',()=>{clearAutoStack(st);scheduleAutoStack(ctx,st,()=>stackBtn.click());});   // 한 줄 입력을 치는 중 = 새 입력(언제나 다시 시작)

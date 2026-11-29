@@ -4182,6 +4182,14 @@ button.yg-cell-btn:focus-visible{outline:2px solid var(--cal-pick-edge);outline-
 .fixed-import-rows{margin:6px 0;padding-left:18px}
 .fixed-import-rows li{overflow-wrap:anywhere}
 @media(max-width:420px){.fixed-foot{font-size:12px}.fixed-total-value{font-size:22px}}
+/* ===== 56-1. V23A 소유자 첫날 지적 (통제탑 2026-11-29): 2열 오늘 탭 = 오른쪽 열(#play-side, 달력 펼침)이 1행을 늘려 칩을 연 칸(#play-rest)을 밀지 않게 2행을 1fr로 · PC 앱 오늘 첫 화면 [저장 후 종료] 줄 · 돈 칸 [빠른 지출] 아래 Fold 안내 한 줄 · 계획·달력 탭 공모주 스위치 자리. 토큰만(새 색 값 0), 글자 12px 이상, 누르는 곳 44px 이상, nowrap 없음 ===== */
+@media(min-width:840px){body.lb-play-two #view-content{grid-template-rows:auto 1fr}}
+.lb-play-saveexit-row{display:flex;justify-content:flex-end;margin:8px 0 0}
+#play-side>.lb-play-saveexit-row{margin:0}
+button.lb-play-saveexit{min-height:44px;padding:0 14px;font-size:14px}
+.lb-play-money-hint{margin:6px 0 0;font-size:13px;color:var(--lb-ink-3);overflow-wrap:anywhere}
+.plan-today-line .plan-ipo-switch{margin-left:8px}
+.calendar-toolbar .cal-ipo-switch{min-height:44px}
 /* ===== 57. V19D 전체 점검 (통제탑 2026-11-23): 폰·폴드(≤600) 글자 12px 이상 · 누르는 곳 40px 이상. 앞 절 규칙은 그대로 두고 이 절에서만 덮는다(같은 선택자 세기 이상, 뒤에 와서 이김).
    색 값·새 토큰 0, 움직임·nowrap 없음. 표·달력 칸처럼 7칸이 한 줄에 들어가야 하는 격자(달력 날짜·성취표 칸)는 폭을 늘리지 않는다(보고서 "남긴 것") ===== */
 @media(max-width:600px){

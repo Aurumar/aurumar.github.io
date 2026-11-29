@@ -857,8 +857,9 @@ export const HOME_CAL_TEXT=Object.freeze({open:'달력 펼치기 ▾',close:'달
 // V18C_DAY_NAV_POLISH: 앱이 오늘 탭 맨 위 ◀ 날짜 ▶ 막대를 그리고(ctx.homeCal.dayView) 지난 날을 보는 중일 때만 쓰는 글자. 큰 제목 아래 "오늘은 11월 21일(토)", 고른 날 계획 요약 끝 "아래에서 고치기".
 export const HOME_CAL_VIEW_TEXT=Object.freeze({todayIs:t=>'오늘은 '+Number(t.slice(5,7))+'월 '+Number(t.slice(8,10))+'일('+WEEKDAY[sunday0(t)]+')',fixBelow:'아래에서 고치기'});
 // V8W1: st.year = 연간 달력에 보이는 해(null = 닫힘). 화면 상태라 이 기기에도 적지 않는다.
+// V23A B (소유자 2026-11-29 "달력은 기본적으로 펼쳐진 상태로"): 이 기기 값(lb.home.cal)이 없으면 펼침이 기본. 접으면('0') 그 선택을 그대로 기억한다.
 export function createHomeCalState(storage=null){
-  let open=false;try{open=storage?.getItem(HOME_CAL_KEY)==='1';}catch{/* 저장소가 막혀 있으면 접힘 */}
+  let open=true;try{open=storage?.getItem(HOME_CAL_KEY)!=='0';}catch{/* 저장소가 막혀 있으면 기본(펼침) */}
   return {date:null,month:null,open,year:null};
 }
 // V12FIX H-2·M-8: st.nav = 고른 날을 ‹ ›·연간 달력(넘기기)으로 옮긴 것(날짜 칸을 직접 누르지 않음) → 목록만 그 날, 아래 카드는 오늘 카드 그대로(앱 homeDayPicked).
@@ -1610,6 +1611,8 @@ export function renderPlan(root,ctx,st){
   const out=add(el('section',null,'panel plan-panel'),add(el('div',null,'plan-head'),el('span','PLAN','eyebrow'),el('h2','계획표','panel-title')));out.id='life-plan';
   // CAL1B: 맨 위(제목 바로 아래, 보기 칩 위) "오늘 · M월 D일 요일" 한 줄. 모든 보기에 한 번만.
   add(out,add(el('p',null,'calendar-today-line plan-today-line'),el('span','오늘','calendar-today-badge'),el('span',todayLineText(today),'calendar-today-date')));
+  // V23A D (소유자 2026-11-29 "계획에는 공모주 켜기 끄기 버튼"): 앱이 ctx.ipoSwitch를 넘기면 이 줄 끝에 오늘 탭 달력 머리와 같은 스위치(event-import ipoSwitch, 이 기기 설정 lb.ipo.show 하나).
+  {const sw=ctx.ipoSwitch?.()??null;if(sw){sw.classList.add('plan-ipo-switch');add(out.children[out.children.length-1],sw);}}
   add(out,...viewChips(h,ctx,st,today),examLine(h,ctx,st,defs.exams,today));
   // FIX46B: 모의고사 결과(life-quest가 그린다, 앱이 넘겨 준다). 쓰기 문이 닫혀 있으면 안내 한 줄만.
   add(out,ctx.examResults?.({exams:defs.exams,today,report:(text,error,notices)=>{st.message=text;st.error=error;st.notices=notices;}})??null);

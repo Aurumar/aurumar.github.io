@@ -378,8 +378,8 @@
     },
     {
       "path": "user-app/public/app.mjs",
-      "sourceSha256": "624cdc209b7bd3e592b91293c4483642b65f91512e5f6dd95a733d3e705bf1ae",
-      "outputSha256": "624cdc209b7bd3e592b91293c4483642b65f91512e5f6dd95a733d3e705bf1ae",
+      "sourceSha256": "c08d092e58f358cf6d5a66b83bd8c7f7cfdea4620071ae48f6d2a79506ee3f45",
+      "outputSha256": "c08d092e58f358cf6d5a66b83bd8c7f7cfdea4620071ae48f6d2a79506ee3f45",
       "dependencies": [
         "user-app/public/fin-ledger.mjs",
         "user-app/public/fin-plan.mjs",
@@ -602,8 +602,8 @@
     },
     {
       "path": "user-app/public/life-plan.mjs",
-      "sourceSha256": "7a9cee46119914b61d5fa01614b0c8293f8142133bc8f153552ee2a36eb43d9f",
-      "outputSha256": "7a9cee46119914b61d5fa01614b0c8293f8142133bc8f153552ee2a36eb43d9f",
+      "sourceSha256": "4bb022789b997dd5d45e18ab2126f7a4be92b89e6d2a2bcda7681f7e8762e3b7",
+      "outputSha256": "4bb022789b997dd5d45e18ab2126f7a4be92b89e6d2a2bcda7681f7e8762e3b7",
       "dependencies": [
         "user-app/public/life-achieve.mjs",
         "user-app/public/life-rebase.mjs",
@@ -904,8 +904,8 @@
     },
     {
       "path": "user-app/public/life-ui.mjs",
-      "sourceSha256": "bb78090505ed01477446d160cffbbb137e8da8aa9dab6d47d5f2a99bbfefbced",
-      "outputSha256": "bb78090505ed01477446d160cffbbb137e8da8aa9dab6d47d5f2a99bbfefbced",
+      "sourceSha256": "f7556795ee23bb5e512ec54e16a1a0f204aaf2c459027f4fd5e8148b0a2bbcf4",
+      "outputSha256": "f7556795ee23bb5e512ec54e16a1a0f204aaf2c459027f4fd5e8148b0a2bbcf4",
       "dependencies": [
         "user-app/public/ui-kit.mjs",
         "user-app/public/life-flow.mjs",
@@ -1840,8 +1840,8 @@
     {
       "path": "styles.css",
       "sourcePath": "user-app/public/styles.css",
-      "sourceSha256": "2b5318de2c1a27a05975d6c8a929ee2cdd320c3482fa48a600024b6c194d0dc9",
-      "outputSha256": "2b5318de2c1a27a05975d6c8a929ee2cdd320c3482fa48a600024b6c194d0dc9"
+      "sourceSha256": "40a4fa287021281f64aad8ac5173873a80831b6e163bb44b790606c6c8b2086c",
+      "outputSha256": "40a4fa287021281f64aad8ac5173873a80831b6e163bb44b790606c6c8b2086c"
     },
     {
       "path": "public-config.json",
