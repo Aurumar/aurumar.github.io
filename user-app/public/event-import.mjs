@@ -141,10 +141,10 @@ export function importAlarms(events,{now}){
 const readFlag=s=>{try{return s?.getItem(ALARM_FLAG_KEY)==='1';}catch{return false;}};
 const writeFlag=(s,on)=>{try{if(on)s?.setItem(ALARM_FLAG_KEY,'1');else s?.removeItem(ALARM_FLAG_KEY);}catch{/* 다음 열기 때 다시 보낸다 */}};
 // 앱 열기·돌아오기(app.mjs nativeResume)에서 부른다. 기본 알림이 다 꺼져 있고 보낼 일정 알림도, 전에 보낸 일정 알림도 없으면 다리를 부르지 않는다(지금과 같음).
-export function pushFoldAlarms(br,{on,events,now,storage,stackedToday=false,bedtime=null}){
+export function pushFoldAlarms(br,{on,events,now,storage,stackedToday=false,bedtime=null,game=null}){
   const extra=importAlarms(events,{now});
   if(!on&&!extra.length&&!readFlag(storage))return {pushed:false,count:0};
-  const r=br.pushReminders({stackedToday,bedtime,extra});
+  const r=br.pushReminders({stackedToday,bedtime,extra,game});   // V22F: game = 아침·밤 본문 숫자 · 집중 끝 시각(native-bridge buildReminders)
   if(r?.ok===true)writeFlag(storage,extra.length>0);
   return {pushed:true,ok:r?.ok===true,count:extra.length};
 }

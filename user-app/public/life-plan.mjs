@@ -1118,6 +1118,7 @@ export function homeDayPlans(life,study,date,today,{storage=null,draft=null}={})
   const rows=items.map(x=>{const r=link.rows.get(x.id),s=subjects.get(x.subjectId)??null;return {id:x.id,subjectId:x.subjectId,name:s?.name??'기타',title:x.title,showTitle:x.title!==(s?.name??''),block:shownBlock(x.block),kind:future?'plan':r.state.toLowerCase(),text:itemStateText(r,future)};});
   return {rows,future,total:link.total,done:link.done,head:!rows.length?null:future?'계획 '+rows.length+'개':'계획 '+link.total+'개 중 '+link.done+'개 달성'};
 }
+export const HC_PROG_CAP='날짜 진행';   // V22F L6
 // V8W1-2 진행 띠 한 줄: "이번 달 ▬▬▬ 14/30일 · 16일 남음". 막대 = SVG(지난 날 회색 빗금 · 오늘 한 칸 금 · 남은 날 흰 칸), 너비는 % 속성(인라인 style 없음).
 function progRow(h,{label,n,of},key){
   const {el,add,svg}=h,pct=v=>Math.round(v/of*100000)/1000+'%',id='hc-hatch-'+key;
@@ -1169,7 +1170,7 @@ export function renderHomeCal(root,ctx,st){
   const viewPast=Boolean(hc?.dayView)&&st.date!==null&&!st.nav&&date<today;
   const th=homeTodayHead(today),big=el('h2',viewPast?homeTodayHead(date).text:th.text,'hc-big');
   if(viewPast)big.dataset.date=date;else big.setAttribute('aria-current','date');
-  add(out,add(el('div',null,'hc-head'+(viewPast?' away':'')),big,viewPast?el('p',HOME_CAL_VIEW_TEXT.todayIs(today),'hc-today-is'):null,progRow(h,th.month,'m'),progRow(h,th.year,'y'),hc?.ipo?.node?.()??null));
+  add(out,add(el('div',null,'hc-head'+(viewPast?' away':'')),big,viewPast?el('p',HOME_CAL_VIEW_TEXT.todayIs(today),'hc-today-is'):null,el('p',HC_PROG_CAP,'hc-prog-cap'),progRow(h,th.month,'m'),progRow(h,th.year,'y'),hc?.ipo?.node?.()??null));   // V22F L6: 두 막대는 날짜 진행(성취 아님)이라는 머리 글
   const ymOf=()=>typeof st.month==='string'&&/^\d{4}-\d{2}$/.test(st.month)?st.month:date.slice(0,7),openYear=()=>{st.year=Number(ymOf().slice(0,4));rerender();};
   // V8W1-4: 연간 달력이 열려 있으면 띠·펼친 달 대신 그것을 보인다(아래 고른 날 목록은 그대로).
   if(Number.isInteger(st.year)&&st.year>=1&&st.year<=9999){

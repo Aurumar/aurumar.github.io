@@ -6,7 +6,7 @@ import {LIVE_SETTINGS_KEY,liveState,onBrick,setLiveTopExtra} from './study-live.
 import {BRICK_MINUTES} from './life-model.mjs';
 import {XP} from './life-achieve.mjs';
 
-export const SETTING_KEYS=Object.freeze(['sound','autoOpen','wakeLock','brickToast']);
+export const SETTING_KEYS=Object.freeze(['sound','autoOpen','wakeLock','brickToast','checkSound','vibrate']);   // V22B: 체크 소리·진동(play-today 손맛, 기본 켬 = 저장 칸이 없으면 켬이라 기본값 표에는 넣지 않음)
 export const SETTING_LABELS=Object.freeze({sound:'벽돌 완성 소리',autoOpen:'집중 시작할 때 집중 화면 열기',wakeLock:'타이머가 도는 동안 화면 켜 두기'});
 export const BRICK_NOTES=Object.freeze([659.25,880]),GOLD_NOTES=Object.freeze([659.25,880,1318.51]);   // 벽돌 두 음, 금벽돌 세 음
 export const NOTE_SEC=0.175,CHIME_PEAK=0.06,RESUME_WAIT_MS=2000,WAKE_CHECK_MS=30000;
@@ -69,6 +69,16 @@ export function createChime({audioCtor=()=>globalThis.AudioContext??globalThis.w
         void ctx.resume?.()?.then?.(()=>{if(ctx.state==='running'&&nowMs()-asked<RESUME_WAIT_MS)tones(notes);})?.catch?.(()=>{});
         return 'RESUMING';
       }catch{return 'SILENT';}   // 소리 오류가 시계를 멈추지 않는다
+    },
+    // V22B_PLAY_FEEL: 같은 발진기로 정해 준 음들(체크 한 음 · 벽돌 BRICK_NOTES · 클리어 세 음). arm 전·소리 끔이면 아무것도 만들지 않는다. 멈춘 상태면 곧바로 풀릴 때만 울린다(play와 같음).
+    notes(freqs){
+      if(!soundOn()||!ctx||!Array.isArray(freqs)||!freqs.length)return 'SILENT';
+      try{
+        if(ctx.state==='running'){tones(freqs);return 'PLAYED';}
+        const asked=nowMs();
+        void ctx.resume?.()?.then?.(()=>{if(ctx.state==='running'&&nowMs()-asked<RESUME_WAIT_MS)tones(freqs);})?.catch?.(()=>{});
+        return 'RESUMING';
+      }catch{return 'SILENT';}
     },
   };
 }

@@ -45,7 +45,11 @@ const STUDY_ROUTINE_BRICKS=2,MAX_SPAN_DAYS=4000,UNKNOWN_COLOR='#E3BE4C';   // V7
 export const QUEST_EPOCH='2026-11-09';
 export const QUEST_XP=Object.freeze({DAILY:10,MONTH:300,BOSS_KILL:100});
 export const QUEST_BONUS=Object.freeze({WEEK:1,MONTH:3,BOSS:5});
+export const LUCKY_XP=QUEST_XP.DAILY;
 export const MY_QUEST_ID='uq-1';
+// V22D P11 행운 퀘스트(설계 V22A DESIGN 8절, 통제탑 2026-11-29): PLAY_EPOCH(배포 주 월요일)부터의 날짜에만, 그날 엔진 매일 퀘스트 중 날짜+id 해시(tieHash, 난수 0)가 가장 작은 1개에 lucky 표시.
+// 끝내면 그 퀘스트 영역에 +LUCKY_XP(= QUEST_XP.DAILY, 새 숫자 0, 하루 XP처럼 연속 배수가 붙는다). 보너스 벽돌·탑 층·연속 판정·업적·공부 벽돌에는 넣지 않는다(XP만). PLAY_EPOCH 전 날짜는 표시·XP 0(결과 그대로).
+export const PLAY_EPOCH='2026-11-30';
 export const DAILY_WINDOW=14,DAILY_MIN_RECORDS=7,DAILY_RATE_LOW=30,DAILY_RATE_HIGH=80,EXAM_REVIEW_DAYS=7;
 export const BOSS_MISTAKES=5,BOSS_AFTER_DAYS=7,BOSS_PREP_DAYS=28;
 const REST_DAY_TYPES=Object.freeze(['REST','DETOX']);
@@ -210,8 +214,11 @@ function compute(life,study,today,money=null){
     if(recoveryHabits.some(h=>doneOf(i,h)))recoveryWeeks.add(weekOf(i));
   }
   const streakAt=new Array(n),bridged=new Array(n).fill(false),bridgeUsed=new Set();
+  // V22F H2 (통제탑 2026-11-29): PLAY_EPOCH 이후 쉬는 날(REST·DETOX) 카드가 쌓인 날은 건너뛴다(끊지도 세지도 않음, 다리도 쓰지 않음). 그 전 날짜는 예전 판정 그대로.
+  const restSkip=i=>dates[i]>=PLAY_EPOCH&&REST_DAY_TYPES.includes(parsed[i].card?.dayType);
   let streak=0;
   for(let i=0;i<n;i++){
+    if(restSkip(i)){streakAt[i]=streak;continue;}
     if(qualified[i]){streak++;streakAt[i]=streak;continue;}
     if(i===n-1){streakAt[i]=0;continue;}                              // 오늘은 아직 끝나지 않았다: 끊지 않지만 배수도 붙지 않는다
     const w=weekOf(i);
@@ -273,6 +280,7 @@ function compute(life,study,today,money=null){
     if(examDays.some(d=>d-no>=1&&d-no<=EXAM_REVIEW_DAYS))list.push({id:'review',label:'오답 복습 1건',value:p.reviews,target:1,unit:'건',done:p.reviews>=1,xp,area:'HEAD'});
     // V11B L-13: 해 없음 = 할 수 없는 날 → 그날 퀘스트 완료
     else{const h=pickHabit(i);if(h){const done=doneOf(i,h)||excusedOf(i,h);list.push({id:'habit',habitId:h.id,label:h.name,value:done?1:0,target:1,unit:'',done,xp,area:h.area});}}
+    if(dates[i]>=PLAY_EPOCH&&list.length){let lucky=null,low=0;for(const q of list){const h=tieHash(dates[i]+'|luck|'+q.id);if(!lucky||h<low){lucky=q;low=h;}}lucky.lucky=true;}   // V22D P11
     return list;
   };
   // 월간 퀘스트: 예산이 있으면 이달 예산 지키기(달이 끝난 다음 날 판정, 돈 영역), 없으면 이달의 벽돌(머리 영역). 금액은 받지 않는다(money.months = 지킨 달 여부와 사용률뿐).
@@ -345,7 +353,7 @@ function compute(life,study,today,money=null){
     }
     // Q1A 일간·월간·보스: QUEST_EPOCH 전 날짜에는 XP·보너스가 0이다(판정만 남아 업적이 읽는다). 오늘 줄이 비지 않게 오늘은 EPOCH 전이어도 일간을 고른다.
     const daily=date>=QUEST_EPOCH||i===n-1?dailyAt(i):[];
-    for(const q of daily)if(q.done&&q.xp){bonusXp+=q.xp;areaXp[q.area]+=q.xp;earned.push('DAILY:'+q.id);}
+    for(const q of daily)if(q.done&&q.xp){bonusXp+=q.xp;areaXp[q.area]+=q.xp;earned.push('DAILY:'+q.id);if(q.lucky){bonusXp+=LUCKY_XP;areaXp[q.area]+=LUCKY_XP;earned.push('LUCKY');}}   // V22D P11 행운 +10(XP만)
     const ym=date.slice(0,7);
     if(month?.month!==ym){
       if(month?.kind==='BUDGET'&&money?.months?.[month.month]?.kept)payMonth(month,date);

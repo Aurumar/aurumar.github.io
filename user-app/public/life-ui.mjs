@@ -5,6 +5,7 @@
 import {chip,toggle,sheet,xpBar,ring} from './ui-kit.mjs';
 import {LifeFlow,createLifePorts,saveDefinitions,DEFS_SEALED_TEXT,collectRows,stackDay,STACK_DONE} from './life-flow.mjs';
 import {achieve,atDiaryDay,previewAchieve,habitXpToday,multText,habitBoard,XP} from './life-achieve.mjs';
+import {streakMult10,STREAK_MAX_MULT10} from './life-achieve.mjs';   // V22B: HUD 연속 배수 · "다음 배수까지 n일"(엔진 배수 함수 그대로)
 import {todayQuestLine} from './life-quest.mjs';
 import {timerElapsedMin,timerRecordMin,liveTick,cardMinutes,countedMinutes} from './study-stage.mjs';
 import {DAILY_CHARS,dailyCharOf,dailyLineText,todayMinutes as studyTodayMinutes,lifetimeMinutes,stageOf,AVATAR_ART_READY,hmText as stageHm} from './study-stage.mjs';   // V6F: 오늘 탭의 오늘의 캐릭터
@@ -22,6 +23,7 @@ import {HABIT_KINDS,HABIT_AREAS,DAY_TYPES,MAX_NAME,MAX_NOTE,SUBJECT_COLOR_KEYS,H
   kstDate,diaryOpenDate,shiftDay,dateKeyOK,dayNumber,hhmmFromIso,timeOK,targetTimeOK,lifeIdOK,
   brickOf,sumBricks,entryDone,nearestExam,lifeDefs,weekCount,studyCodeOf,sessionIdFor,timerSessionId,timerTagFrom,subjectOfSession,emptyDay,
   SUBJECT_PALETTE,NEW_SUBJECT_COLOR,subjectColor,defaultSubjectColor,parseSubjectHex,nearSubjectPairs,habitPinned,habitState,MISSED_ENTRY,HABIT_UNPIN_ORDER,validateLifeData,DEFAULT_HABITS,NO_SUN_ENTRY,entryExcused,isMealHabit} from './life-model.mjs';
+import {PIECE_MIN_MINUTES} from './life-model.mjs';   // V22B: 다시 시작 카드의 점화 보너스 조건(첫 공부 조각 = 10분)
 import {WAKE_ID,BED_ID,LATE_ID,LATE_MEAL_KEY,sleepLink,bedCardDate,sleepText,awakeMinutes,alertAt,wakeWithAlert,wakeRetimed} from './life-model.mjs';   // V12B: 수면 연동 · 정신 차린 시각 · 야식 시각
 import {LIFE_CLEAR_TYPES,LIFE_CLEAR_KIND,emptyLifeRecord,lifeRecordEmpty,lifeRecordOf,lifeRecordSummary,lifeClearDate,lifeClearCheckDate} from './life-model.mjs';   // V7D2: 기록별 비우기
 import {emptyStudyDay,studyDayEmpty} from './study-model.mjs';
@@ -465,11 +467,14 @@ export function playView(ctx,st){
   const habits=defs.habits.map(h=>{const e=card.habits?.[h.id]??null;return {id:h.id,name:h.name,kind:h.kind,target:h.kind==='TIME'?h.target?.time??null:h.kind==='DURATION'?h.target?.minutes??null:h.target?.count??null,
     done:entryDone(h,e)||entryExcused(h,e),at:e?.at??null,hidden:Boolean(h.hidden),meal:isMealHabit(h),xp:(()=>{const n=habitXpToday(now,h.id);return Number.isFinite(n)&&n>0?'+'+n+' XP':null;})()};});
   const t=st.timer,ts=t?defs.subjects.find(s=>s.id===t.subjectId)??null:null,sub=defs.subjects.find(s=>s.id===st.subjectId&&!s.hidden)??defs.subjects.find(s=>!s.hidden)??null;
-  return {date,hm:hhmmFromIso(ctx.now()),ach,preview,xp:now.todayXp,goal:ach.goalXp,streak:ach.streak.days,level:ach.levels[ach.topArea]?.level??1,
+  // V22F M1: HUD Lv·연속 = 미리보기 값(쌓기 전 입력을 넣은 previewAchieve). 미리보기는 돈 기록(fin)을 안 받으므로 돈 영역은 쌓은 값(ach) 그대로.
+  const lvs=preview?{...preview.levels,MONEY:ach.levels.MONEY}:ach.levels,lvTop=Object.keys(lvs).reduce((a,b)=>(lvs[b]?.xp??0)>(lvs[a]?.xp??0)?b:a,ach.topArea);
+  return {date,hm:hhmmFromIso(ctx.now()),ach,preview,xp:now.todayXp,goal:ach.goalXp,streak:now.streak.days,level:lvs[lvTop]?.level??1,moneyXp:ach.levels.MONEY?.xp??null,
     bricks:sumBricks(todayMinutes(st,whole,date)).bricks,goalBricks:ach.goalBricks,daily,habits,restDay:['REST','DETOX'].includes(card.dayType),dayType:card.dayType??null,
     timer:t?{name:ts?.name??'공부',startHm:hhmmFromIso(t.startIso),min:timerElapsedMin(t.startIso,t.endIso??ctx.now())}:null,subject:sub?{id:sub.id,name:sub.name}:null,
     diary:st.diary?{open:Boolean(st.diary.open),status:st.diary.status??null}:null,yesterday:(st.pending??[]).length>0,
     myQuest:(()=>{const h=defs.habits.find(x=>x.id==='uq-1'&&!x.hidden);if(!h)return null;const e=card.habits?.[h.id]??null;return {name:h.name,done:entryDone(h,e),value:weekCount(h.id,date,life.days,card),target:h.target?.count??null};})(),
+    todayMin:studyTodayMinutes({study:whole.study??null,date,draftCard:st.studyCard?.card??null,timer:st.timer,nowIso:String(ctx.now())}).minutes,lifeStage:(s=>({no:s.no,name:s.name}))(stageOf(lifetimeMinutes(whole.study??null)).stage),   // V22C 히어로: 오늘의 캐릭터 분(todayCharNode와 같은 계산) · 평생 등급
     persistent:st.ports?.persistent??null,...playLoopView(now,ach)};
 }
 // V20C_PLAY_LOOP: 정산 시트·오늘 클리어·나의 탑·Lv 배지 시트가 보이는 값. 모두 위 achieve·previewAchieve가 이미 낸 값(새 계산 0): 습관 = 그 날 보이는 습관 완료/전체(B42 visibleDone),
@@ -481,7 +486,16 @@ function playLoopView(now,ach){
   const recent=[-2,-1,0].map(n=>{const dt=shiftDay(ach.today,n),x=days.find(y=>y.date===dt)??null;return {date:dt,bricks:x?.bricks??0,today:n===0,future:false};});   // 정산 작은 탑 = 최근 3일(월요일에도 층이 보이게)
   return {recent,habitsDone:d.visibleDone??0,habitsTotal:d.visibleTotal??0,mult:multText(now.streak?.mult10??10),
     combos:[d.morning?{key:'morning',label:'아침 콤보',xp:XP.COMBO_MORNING}:null,d.studyRoutine?{key:'study',label:'공부 루틴 콤보',xp:XP.COMBO_STUDY}:null,d.perfect?{key:'perfect',label:'완벽한 하루',xp:XP.COMBO_PERFECT}:null].filter(Boolean),
-    week,levels:Object.entries(ach.levels??{}).map(([area,l])=>({area,name:AREA_TEXT[area]??area,level:l.level,into:l.into,need:l.need,top:area===ach.topArea}))};
+    week,levels:Object.entries(ach.levels??{}).map(([area,l])=>({area,name:AREA_TEXT[area]??area,level:l.level,into:l.into,need:l.need,top:area===ach.topArea})),...playFeelView(now,ach)};
+}
+// V22B_PLAY_FEEL: 연속 칩·위험 줄·정산 등급·다시 시작 카드가 읽는 엔진 값(새 계산 0). 오늘 연속 판정 = 그 날 qualified(previewAchieve가 오늘 입력을 넣고 낸 값, 없으면 achieve),
+// 배수 = streak.mult10과 엔진 배수 계단 streakMult10, 어제 XP = days의 어제 xp, 끊김·최고 연속 = 날짜별 streak, 점화 = XP.IGNITE·IGNITE_BRIDGE(그날 첫 공부 조각 = PIECE_MIN_MINUTES분 이상).
+function playFeelView(now,ach){
+  const days=ach.days??[],sd=ach.streak?.days??0,m10=ach.streak?.mult10??10;
+  let multNext=null;if(m10<STREAK_MAX_MULT10){let k=1;while(streakMult10(sd+k)<=m10&&k<=400)k++;multNext={days:k,mult:multText(streakMult10(sd+k))};}
+  const y=days.length>1&&days.at(-2).date===shiftDay(ach.today,-1)?days.at(-2):null;
+  return {streakMult:m10>10?multText(m10):null,multNow:multText(m10),multNext,qualified:Boolean(now.todayDay?.qualified),riskStreak:now.streak?.days??sd,
+    ydayXp:y?y.xp:null,streakDays:days,ignite:{xp:XP.IGNITE,bridge:XP.IGNITE_BRIDGE,min:PIECE_MIN_MINUTES}};
 }
 // V6F: 화면 어디서나 보이는 줄의 "지금 쌓기"와 "저장 후 종료"(앱 단추 핸들러)만 부른다. 쌓지 않은 하루 카드를 날짜 순으로 모두 쌓는다
 // (그날 카드 1장씩 = 연산 1씩, 오늘 날짜는 "오늘 쌓기"와 같이 공부 초안을 먼저). 화면 문구는 부른 쪽이 정한다.
@@ -492,15 +506,17 @@ export async function stackPending(ctx,st){
   try{await st.ports?.box?.flush?.();}catch{/* 한 줄 입력 저장 실패는 아래 쌓기 결과로 드러난다 */}
   const s=st.studyCard?.status==='LOCAL_DRAFT'?await studyFlow(ctx):null,dates=[...(st.pendingAll??st.pending??[])];
   if(st.flowState?.status==='LOCAL_DRAFT'||s)dates.push(st.today);
-  let stacked=0,failed=0;const codes=[];
+  let stacked=0,failed=0,stale=false;const codes=[];
   for(const d of dates){
     try{
       const r=await stackDay(d,{life:st.flow,study:d===st.today?s?.st.flow??null:null});
       if(r.phase==='STUDY_FAILED'){failed++;codes.push(r.study?.code??null);continue;}
-      if(r.study)await ctx.reload?.();
-      if(STACK_DONE.includes(r.life?.status)||r.study)stacked++;else if(r.life?.status!=='NOTHING_TO_CONFIRM'){failed++;codes.push(r.life?.code??null);}
+      if(r.study)await ctx.reload?.();   // 공부 카드 다음 오늘 카드까지 쌓은 뒤 = 둘 다 읽음
+      if(STACK_DONE.includes(r.life?.status)){stacked++;if(!r.study)stale=true;}else if(r.study)stacked++;else if(r.life?.status!=='NOTHING_TO_CONFIRM'){failed++;codes.push(r.life?.code??null);}
     }catch(e){failed++;codes.push(e?.code??null);}
   }
+  // V22F H1: 오늘 카드만 쌓은 경우(공부 없음)에도 쌓은 카드를 다시 읽는다. 안 읽으면 성취(XP·연속·칭호)가 쌓기 전 기록으로 계산돼 첫 화면이 되돌아간다(reportConfirm과 같은 다시 읽기).
+  if(stale)try{await ctx.reload?.();}catch{/* 다시 읽기 실패 = 다음 화면이 다시 읽는다 */}
   await prepareLife(ctx,st);
   st.stackCodes=codes.filter(c=>typeof c==='string');
   return {stacked,failed,left:pendingStackCount(st)};
@@ -593,6 +609,16 @@ export function markBackup(date,storage=globalThis.localStorage){
 export const MORNING_MARK_KEY='lb.play.morning';
 export function readMorningMark(storage=globalThis.localStorage){try{const v=storage?.getItem(MORNING_MARK_KEY)??null;return dateKeyOK(v)?v:null;}catch{return null;}}
 export function markMorning(date,storage=globalThis.localStorage){try{if(!storage)return false;storage.setItem(MORNING_MARK_KEY,date);return true;}catch{return false;}}
+// V22B_PLAY_FEEL: 아침 카드 표시와 같은 종류의 이 기기 표시 2개(기록 아님 · 날짜 하나 · 실패해도 무시): 오늘 목표 달성 연출을 본 날 · 다시 시작 카드를 본 끊김(끊기기 전 마지막 연속 날).
+export const PLAY_MARK_KEYS=Object.freeze({goal:'lb.play.goal',restart:'lb.play.restart'});
+export function readPlayMark(kind,storage=globalThis.localStorage){const k=PLAY_MARK_KEYS[kind];if(!k)return null;try{const v=storage?.getItem(k)??null;return dateKeyOK(v)?v:null;}catch{return null;}}
+export function markPlay(kind,date,storage=globalThis.localStorage){const k=PLAY_MARK_KEYS[kind];if(!k||!dateKeyOK(date))return false;try{if(!storage)return false;storage.setItem(k,date);return true;}catch{return false;}}
+// V22F_PLAY_FIXES: 같은 종류의 이 기기 표시 2개(기록 아님 · 실패해도 무시). 마감 = [쌓고 마감]이 풀리는 날짜(그날 04:00) · 다리 = 복구로 이은 날 {b}과 그 한 줄을 처음 보인 날 {d}.
+export const PLAY_FIX_KEYS=Object.freeze({close:'lb.play.close',bridge:'lb.play.bridge'});
+export function readCloseMark(storage=globalThis.localStorage){try{const v=storage?.getItem(PLAY_FIX_KEYS.close)??null;return dateKeyOK(v)?v:null;}catch{return null;}}
+export function markClose(release,storage=globalThis.localStorage){if(!dateKeyOK(release))return false;try{if(!storage)return false;storage.setItem(PLAY_FIX_KEYS.close,release);return true;}catch{return false;}}
+export function readBridgeMark(storage=globalThis.localStorage){try{const v=JSON.parse(storage?.getItem(PLAY_FIX_KEYS.bridge)??'null');return v&&dateKeyOK(v.b)&&dateKeyOK(v.d)?{b:v.b,d:v.d}:null;}catch{return null;}}
+export function markBridge(b,d,storage=globalThis.localStorage){if(!dateKeyOK(b)||!dateKeyOK(d))return false;try{if(!storage)return false;storage.setItem(PLAY_FIX_KEYS.bridge,JSON.stringify({b,d}));return true;}catch{return false;}}
 // 표시가 없거나, 7일을 넘었거나(7일째는 아직 아님), 오늘보다 뒤면(시계 오류) 알린다.
 export function backupDue(mark,today){return !dateKeyOK(mark)||mark>today||dayNumber(today)-dayNumber(mark)>BACKUP_DUE_DAYS;}
 export function renderBackupCard(root,{document:doc=globalThis.document,today,storage=globalThis.localStorage}){

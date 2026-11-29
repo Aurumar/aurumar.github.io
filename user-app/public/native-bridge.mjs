@@ -135,15 +135,43 @@ export function bedReminderTime(bedtime){
   return String(Math.floor(total/60)).padStart(2,'0')+':'+String(total%60).padStart(2,'0');
 }
 // 다리 scheduleReminders()에 보낼 전체 목록. stackedToday면 밤 알림은 내일로 미룬다(오늘 카드를 이미 쌓았으므로).
-export function buildReminders(prefs,{now,stackedToday=false,bedtime=null}={}){
+// V22F (웹만, APK·다리 모양 그대로): game = 앱이 예약 시점에 넘긴 숫자 {quests, streak, need, focusAt}. 있으면 아침·밤 본문에 숫자를 넣고, 집중 중이면 다음 벽돌 시각에 한 번짜리 알림(기존 kind TODAY).
+// 잠금 화면에 보이는 글에는 숫자만 넣는다(과목·금액·일기·계획 글 0). 알림을 하나라도 켠 기기만(알림 권한을 받은 기기).
+export const REMINDER_GAME_TEXT=Object.freeze({morning:(q,s)=>'오늘 퀘스트 '+q+'개 · 연속 '+s+'일',night:(n,s)=>'습관 '+n+'개 더 하면 연속 '+s+'일이 이어져요',focusTitle:'집중 30분 · 벽돌 1장',focusBody:'앱에서 끝내고 담거나 이어서 집중하세요.'});
+export const FOCUS_ALARM_MS=30*60000;
+const cnt=v=>Number.isInteger(v)&&v>=0;
+// 집중 타이머(이 기기 lb.life.timer 값 그대로)가 다음 30분(벽돌 1장)에 닿는 시각. 쉬는 중·끝낸 뒤·모르면 null.
+export function focusAlarmAt(timer,now){
+  const start=Date.parse(timer?.startIso??'');if(!Number.isFinite(start)||timer.endIso||timer.pausedAt||!Number.isFinite(now)||now<start)return null;
+  const rest=Number.isFinite(timer.restMs)&&timer.restMs>0?timer.restMs:0,run=now-start-rest;
+  return start+rest+(Math.floor(Math.max(0,run)/FOCUS_ALARM_MS)+1)*FOCUS_ALARM_MS;
+}
+export const gameReminderKey=(g,stackedToday)=>JSON.stringify([Boolean(stackedToday),g?.quests??null,g?.streak??null,g?.need??null,g?.focusAt??null]);
+// V22G (웹만, APK·다리 모양 그대로): 며칠 안 연 날에도 부르기. 숫자 본문은 예약한 날 값이라 다음 1번만(한 번짜리), 그 다음 날 같은 시각부터는 숫자 없는 예전 글을 매일(-next).
+// 주간은 다음 일요일 + 그 뒤 일요일 3번(-2·-3·-4, 같은 글, 한 번짜리). 앱을 열면 지금처럼 전체 목록을 다시 보내므로(전체 교체) 같은 날 두 번 울리지 않는다.
+export const REMINDER_PLAIN_TEXT=Object.freeze({morning:'오늘 카드를 열어 하나씩 쌓아 보세요.',night:'자기 전에 오늘 카드를 쌓아 두세요.'});
+export const WEEKLY_EXTRA=3;
+export const REMINDER_FOLLOW=/^lb-(?:morning-next|night-next|weekly-\d)$/;
+export function buildReminders(prefs,{now,stackedToday=false,bedtime=null,game=null}={}){
   const p=normalizeReminders(prefs),list=[];
-  if(p.morning.on)list.push({id:'lb-morning',kind:'TODAY',at:nextAt(now,p.morning.time,stackedToday),title:'오늘 쌓기 전이에요',body:'오늘 카드를 열어 하나씩 쌓아 보세요.',tab:'#today',daily:true});
-  if(p.night.on)list.push({id:'lb-night',kind:'TODAY',at:nextAt(now,NIGHT_TIME,stackedToday),title:'오늘 카드가 아직 비어 있어요',body:'자기 전에 오늘 카드를 쌓아 두세요.',tab:'#today'});
+  const mNum=game&&cnt(game.quests)&&cnt(game.streak)?REMINDER_GAME_TEXT.morning(game.quests,game.streak):null;
+  const nBody=game&&cnt(game.streak)&&game.streak>0&&Number.isInteger(game.need)&&game.need>0?REMINDER_GAME_TEXT.night(game.need,game.streak+1):REMINDER_PLAIN_TEXT.night;
+  if(p.morning.on){
+    const at=nextAt(now,p.morning.time,stackedToday),m={id:'lb-morning',kind:'TODAY',at,title:'오늘 쌓기 전이에요',tab:'#today'};
+    if(mNum)list.push({...m,body:mNum},{...m,id:'lb-morning-next',at:atLocal(at,p.morning.time,1),body:REMINDER_PLAIN_TEXT.morning,daily:true});
+    else list.push({...m,body:REMINDER_PLAIN_TEXT.morning,daily:true});
+  }
+  if(p.night.on){
+    const at=nextAt(now,NIGHT_TIME,stackedToday),n={id:'lb-night',kind:'TODAY',at,title:'오늘 카드가 아직 비어 있어요',tab:'#today'};
+    list.push({...n,body:nBody},{...n,id:'lb-night-next',at:atLocal(at,NIGHT_TIME,1),body:REMINDER_PLAIN_TEXT.night,daily:true});
+  }
+  if(Number.isFinite(game?.focusAt)&&game.focusAt>now&&Object.values(p).some(x=>x.on))list.push({id:'lb-focus',kind:'TODAY',at:game.focusAt,title:REMINDER_GAME_TEXT.focusTitle,body:REMINDER_GAME_TEXT.focusBody,tab:'#today'});
   const bed=bedReminderTime(bedtime);
   if(p.bed.on&&bed)list.push({id:'lb-bed',kind:'HABIT',at:nextAt(now,bed),title:'곧 잘 시간이에요',body:'취침 목표 30분 전이에요.',tab:'#today',daily:true});
   if(p.weekly.on){
     const d=new Date(now),add=(7-d.getDay())%7;let at=atLocal(now,WEEKLY_TIME,add);if(at<=now)at=atLocal(now,WEEKLY_TIME,add+7);
-    list.push({id:'lb-weekly',kind:'REVIEW',at,title:'이번 주 돌아보기',body:'한 주를 돌아보고 다음 주를 정해 보세요.',tab:WEEKLY_TAB});
+    const w={id:'lb-weekly',kind:'REVIEW',at,title:'이번 주 돌아보기',body:'한 주를 돌아보고 다음 주를 정해 보세요.',tab:WEEKLY_TAB};
+    list.push(w);for(let k=1;k<=WEEKLY_EXTRA;k++)list.push({...w,id:'lb-weekly-'+(k+1),at:atLocal(at,WEEKLY_TIME,7*k)});
   }
   return list;
 }
@@ -370,10 +398,13 @@ export function createNativeBridge({native=globalThis.LifeBrickNative,storage,no
     // 켜는 순간 알림 권한을 요청하고(결과는 콜백이 아니라 다음 permissions()로 안다), 전체 목록을 다리에 보낸다.
     requestNotificationPermission:()=>callNative(native,'requestNotificationPermission'),
     // V12F: extra = 가져온 일정 알림(event-import importAlarms). 주면 기억해 두고, 안 주면(설정 토글) 기억한 것을 함께 보낸다(전체 교체라 빼면 취소된다). 다리 상한 64개.
-    pushReminders({stackedToday=false,bedtime=null,extra=null}={}){
+    pushReminders({stackedToday=false,bedtime=null,extra=null,game=null}={}){
       if(!available())return {ok:false,error:'BRIDGE_UNAVAILABLE'};
       if(Array.isArray(extra))extraReminders=extra;
-      const list=[...buildReminders(api.reminderPrefs(),{now:now(),stackedToday,bedtime}),...extraReminders].slice(0,64);
+      // V22G: 상한에 걸리면 이어 부르기(-next·주간 -2~-4, 뒤에서부터)를 먼저 뺀다 → 가져온 일정 알림 개수는 V22G 전과 같음.
+      const base=buildReminders(api.reminderPrefs(),{now:now(),stackedToday,bedtime,game}),over=base.length+extraReminders.length-64;
+      const drop=new Set(over>0?base.filter(x=>REMINDER_FOLLOW.test(x.id)).reverse().slice(0,over).map(x=>x.id):[]);
+      const list=[...base.filter(x=>!drop.has(x.id)),...extraReminders].slice(0,64);
       return callNative(native,'scheduleReminders',JSON.stringify(list));
     },
     // 걸음·수면. 옛 앱(메서드 없음)·미지원이면 healthState는 null이거나 supported:false다(건강 화면 버튼이 숨는다).

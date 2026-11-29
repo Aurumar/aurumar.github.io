@@ -6,6 +6,8 @@ import {rulesOf,ruleStatus,recurringKey,wonOf,within,dueDay,fallbackDay,CANDIDAT
 import {shiftMonth} from './fin-ledger.mjs';
 import {nextByMonths} from './fin-plan.mjs';
 import {lifeDefs,dDay,shiftDay} from './life-model.mjs';
+import {achieve} from './life-achieve.mjs';
+import {buildingsOf,bricksOf} from './buildings.mjs';
 
 export const TOAST_KINDS=Object.freeze(['PAY','EXAM','LIFE']);
 export const TOAST_AT=Object.freeze({PAY:9*60,EXAM:9*60,LIFE:22*60});   // 그날 KST 몇 분부터 알리는가. 그 시각에 앱이 꺼져 있었으면 그날 안에 켜졌을 때 알린다(다음 날로 넘기지 않는다)
@@ -85,13 +87,17 @@ export function examDue(exams,today){
 // ---- 쌓기: Fold 밤 알림(app.mjs nativeStacked)과 같은 기준. 금고에 오늘 카드가 있으면 쌓은 것이다 ----
 export const stackedToday=(life,today)=>life?.days?.some(d=>d.date===today)===true;
 
+// V22D (P10 LIFE 문구): 오늘 카드를 아직 안 쌓았고 연속이 1일 이상이면 그 연속 일수를 같이 보낸다(host 글 = "오늘 카드를 쌓으면 연속 n일이 이어져요"). 숫자 하나뿐이고 판정(쌓은 카드 유무)은 그대로.
+// 연속 = 화면과 같은 엔진 값(achieve streak.days, 쌓인 기록만 · 저장 0). 계산이 실패하면 예전 글.
+export const LIFE_STREAK_MAX=9999;   // pc-toast-writer.mjs와 같다(시험이 대조)
+export function lifeStreak({life,study=null,today}){try{const n=achieve({life,study,today}).streak.days;return Number.isInteger(n)&&n>=1?Math.min(n,LIFE_STREAK_MAX):0;}catch{return 0;}}
 // host로 보낼 값. 울릴 것이 없으면 null.
-export function toastFor(kind,{life,fin,today}){
+export function toastFor(kind,{life,fin,today,study=null}){
   // FIX31 (D8): host(pc-toast-writer.mjs PAY_MAX)가 받는 건수는 60까지다. 넘으면 60과 "이상" 표지를 보내 "60건 이상"으로 띄운다.
   if(kind==='PAY'){const count=payDueCount(fin,today);return !count?null:count>PAY_MAX?{kind,count:PAY_MAX,more:true}:{kind,count};}
   if(!life)return null;   // 투영을 못 읽었으면 알리지 않는다(잘못 울리는 것보다 안 울리는 쪽)
   if(kind==='EXAM'){const e=examDue(lifeDefs(life).exams,today);return e?{kind,name:e.name,days:e.days}:null;}
-  if(kind==='LIFE')return stackedToday(life,today)?null:{kind};
+  if(kind==='LIFE'){if(stackedToday(life,today))return null;const streak=lifeStreak({life,study,today});return streak?{kind,streak}:{kind};}
   return null;
 }
 
@@ -162,7 +168,7 @@ export function createToastRunner({surface,ready,read,send,storage,now=systemNow
       try{whole=await read();}catch{readAfter=at+READ_RETRY_MS;return 'READ_FAILED';}
       for(const kind of kinds){
         let body=null;
-        try{body=toastFor(kind,{life:whole?.life??null,fin:whole?.fin??null,today});}catch{body=null;}
+        try{body=toastFor(kind,{life:whole?.life??null,fin:whole?.fin??null,study:whole?.study??null,today});}catch{body=null;}
         if(!body){settled.set(kind,today);continue;}
         try{await send(body);markFired(kind,today,storage);retry.delete(kind);issue=null;}
         catch(e){fail(kind,today,at,typeof e?.code==='string'?e.code:'');}
@@ -228,7 +234,62 @@ export function achvToastPort({surface,storage,send}){
   };
 }
 
-// ---- 설정 화면: PC 앱에서만 보인다. ctx: {h:{el,add},kit:{toggle},surface,storage,issue(),brick?:{on,set}} ----
+// ---- V22D 불러 주는 앱(P10, 설계 V22A DESIGN 7절): 오늘 퀘스트(QUEST) · 다음 건물 직전(NEAR) ----
+// 위 3종 돌리개(TOAST_KINDS·설정 칸·장부)와 따로 둔다: 3종의 시각·읽기 횟수·설정 줄은 그대로다. 설정은 종류마다 스위치(기본 켬), 장부는 종류별 마지막으로 알린 KST 날짜뿐(내용 0).
+// QUEST: 08:30~20:59, 오늘 카드를 아직 안 쌓았고 엔진 매일 퀘스트 중 안 끝난 것이 있을 때 "오늘 퀘스트 n개가 기다려요"(n = 1~9). 밤은 LIFE 몫이라 21시부터는 보지 않는다.
+// NEAR: 벽돌 토스트(createBrickWatch)가 보낸 뒤(그 장부의 오늘 건수가 늘면) 앱이 준 near()로 다음 건물까지 남은 벽돌을 보고, 1장이면 "다음 건물까지 벽돌 1장". 앱을 켜기 전 벽돌은 세지 않는다.
+// 보내는 것 = {kind,count} · {kind,left}뿐이다(과목·시간·금액·이름 0, 글은 host가 만든다). 같은 종류 하루 1번은 host도 막는다.
+export const PLAY_TOAST_KINDS=Object.freeze(['QUEST','NEAR']);
+export const PLAY_TOAST_KEY='lb.pctoast.play.v1',PLAY_FIRED_KEY='lb.pctoast.playfired.v1';
+export const QUEST_TOAST_FROM=8*60+30,QUEST_TOAST_UNTIL=21*60,QUEST_TOAST_MAX=9,NEAR_LEFT=1;   // QUEST_TOAST_MAX·NEAR_LEFT: pc-toast-writer.mjs와 같다(시험이 대조)
+export const PLAY_TOAST_LABELS=Object.freeze({QUEST:'오늘 퀘스트 · 08:30부터 안 끝낸 퀘스트가 있을 때(쌓기 전)',NEAR:'다음 건물 직전 · 벽돌 토스트 뒤 1장 남았을 때'});
+export function loadPlayToast(storage){const raw=readJson(storage,PLAY_TOAST_KEY),out={};for(const k of PLAY_TOAST_KINDS)out[k]=raw?.[k]!==false;return out;}
+export function setPlayToast(kind,on,storage){if(!PLAY_TOAST_KINDS.includes(kind))return loadPlayToast(storage);const next={...loadPlayToast(storage),[kind]:Boolean(on)};writeJson(storage,PLAY_TOAST_KEY,next);return next;}
+export function loadPlayFired(storage){const raw=readJson(storage,PLAY_FIRED_KEY),out={};for(const k of PLAY_TOAST_KINDS)if(typeof raw?.[k]==='string'&&DATE.test(raw[k]))out[k]=raw[k];return out;}
+const markPlayFired=(kind,date,storage)=>writeJson(storage,PLAY_FIRED_KEY,{...loadPlayFired(storage),[kind]:date});
+// 오늘 안 끝낸 엔진 매일 퀘스트 수(쌓인 기록 기준, 화면 오늘 퀘스트 줄과 같은 엔진 값). 이미 쌓았으면 null(알리지 않음).
+export function questToastFor({life,study=null,today}){
+  if(!life||stackedToday(life,today))return null;
+  let n=0;try{n=(achieve({life,study,today}).todayDay?.daily??[]).filter(q=>!q.done).length;}catch{return null;}
+  return n>=1?{kind:'QUEST',count:Math.min(n,QUEST_TOAST_MAX)}:null;
+}
+// 다음 건물까지 남은 벽돌: 쌓인 공부 벽돌(오늘 쌓은 것 뺌) + 오늘 벽돌(타이머·초안 포함, study-chime brickProgress todayBricks). 탑 탭 buildingsOf와 같은 표.
+export function nearLeftOf({life=null,study=null,today,todayBricks}){
+  if(!Number.isFinite(todayBricks)||todayBricks<0)return null;
+  const ach=achieve({life,study,today}),stacked=ach.todayDay?.date===today?ach.todayDay.bricks??0:0;
+  return buildingsOf(bricksOf(ach)-stacked+todayBricks).next?.left??null;
+}
+export const nearBody=left=>left===NEAR_LEFT?{kind:'NEAR',left}:null;
+export const brickSentToday=(storage,date)=>{const r=readJson(storage,BRICK_DAY_KEY);return r?.date===date&&Number.isInteger(r.count)&&r.count>=0?r.count:0;};
+export function createPlayToastRunner({surface,ready,read,send,storage,near=()=>null,now=systemNow,timers=globalThis}={}){
+  let handle=null,running=false,readAfter=0,questTries=null,brickSeen=null;
+  const stop=()=>{if(handle!==null){timers.clearInterval(handle);handle=null;}};
+  const tick=async()=>{
+    const where=surface();
+    if(where&&where!=='APP_SHELL'){stop();return 'OTHER_SURFACE';}
+    if(where!=='APP_SHELL'||running||!ready())return 'WAIT';
+    const at=now(),{date,minutes}=kstClock(at),on=loadPlayToast(storage),fired=loadPlayFired(storage);
+    const sent=brickSentToday(storage,date),brickUp=brickSeen!==null&&brickSeen.date===date&&sent>brickSeen.n;brickSeen={date,n:sent};
+    const nearDue=brickUp&&on.NEAR&&fired.NEAR!==date;
+    const questDue=on.QUEST&&minutes>=QUEST_TOAST_FROM&&minutes<QUEST_TOAST_UNTIL&&fired.QUEST!==date&&at>=readAfter&&!(questTries?.date===date&&(questTries.n>=SEND_MAX_TRIES||at<questTries.after));
+    if(!nearDue&&!questDue)return 'IDLE';
+    running=true;
+    try{
+      if(nearDue){let body=null;try{body=nearBody(near());}catch{body=null;}if(body){try{await send(body);markPlayFired('NEAR',date,storage);}catch{/* 다음 벽돌 때 다시 본다 */}}}
+      if(questDue){
+        let whole;try{whole=await read();}catch{readAfter=at+READ_RETRY_MS;return 'READ_FAILED';}
+        let body=null;try{body=questToastFor({life:whole?.life??null,study:whole?.study??null,today:date});}catch{body=null;}
+        if(!body){markPlayFired('QUEST',date,storage);return 'CHECKED';}   // 알릴 것이 없는 날(이미 쌓음·다 끝냄)은 그날 다시 보지 않는다
+        try{await send(body);markPlayFired('QUEST',date,storage);questTries=null;}
+        catch{const n=(questTries?.date===date?questTries.n:0)+1;questTries={date,n,after:at+SEND_RETRY_MS};}
+      }
+      return 'CHECKED';
+    }finally{running=false;}
+  };
+  return {tick,stop,start(){if(handle===null)handle=timers.setInterval(()=>{void tick().catch(()=>{});},TICK_MS);}};
+}
+
+// ---- 설정 화면: PC 앱에서만 보인다. ctx: {h:{el,add},kit:{toggle},surface,storage,issue(),brick?:{on,set},play?:true} ----
 export function renderToastSettings(root,ctx){
   if(ctx.surface!=='APP_SHELL')return null;
   const {h,kit}=ctx,sec=h.add(h.el('section',null,'panel native-settings'),h.el('h2','Windows 알림','panel-title'));
@@ -236,6 +297,7 @@ export function renderToastSettings(root,ctx){
   const on=loadSettings(ctx.storage);
   for(const kind of TOAST_KINDS)h.add(sec,h.add(h.el('div',null,'native-row'),kit.toggle(TOAST_LABELS[kind],on[kind],v=>{setToastEnabled(kind,v,ctx.storage);})));
   if(ctx.brick)h.add(sec,h.add(h.el('div',null,'native-row'),kit.toggle(TOAST_LABELS.BRICK,ctx.brick.on(),v=>{ctx.brick.set(v);})));   // S1C: 저장은 lb.live.settings.v1
+  if(ctx.play){const p=loadPlayToast(ctx.storage);for(const kind of PLAY_TOAST_KINDS)h.add(sec,h.add(h.el('div',null,'native-row'),kit.toggle(PLAY_TOAST_LABELS[kind],p[kind],v=>{setPlayToast(kind,v,ctx.storage);})));}   // V22D: 저장은 lb.pctoast.play.v1
   const issue=ctx.issue?.();
   if(issue&&ISSUE_TEXT[issue])h.add(sec,h.el('p',ISSUE_TEXT[issue],'muted small'));
   h.add(root,sec);return sec;

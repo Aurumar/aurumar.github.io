@@ -70,6 +70,8 @@ function monthLine(ach){
   return '이달의 벽돌 · '+m.value+' / '+m.target+m.unit+(m.done?' · 완료':'');
 }
 function bossLine(ach){
+  const o=ach.bosses.find(x=>x.state==='OPEN'&&!x.done)??null;   // V22F H3: 시험 뒤 7일 처치 창이 열려 있으면 그것 먼저(퀘스트 층 줄과 같은 값)
+  if(o)return '보스 처치 · '+o.name+' · 오답 '+o.mistakes+'/5 · D+'+(-o.dDay);
   const b=ach.bosses.find(x=>x.dDay>=0&&!x.done)??null;if(!b)return null;
   const head='다음 보스 · '+b.name+' '+(b.dDay===0?'D-DAY':'D-'+b.dDay);
   return b.state==='PREP'?head+' · 준비 벽돌 '+b.prep.value+'장 · 보석 '+b.prep.gems:head;

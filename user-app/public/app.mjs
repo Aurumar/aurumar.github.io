@@ -458,7 +458,7 @@ function nativeMirrorDaily(){if(!nativeOn()||!whole)return;try{nativeBr.mirrorDa
 // 앱을 열 때·화면으로 돌아올 때: 초안 목록을 다시 읽고 알림 예약을 다시 맞춘다(전체 교체). 건수가 바뀌었고 오늘 탭이면 다시 그린다.
 function nativeResume(){
  if(!nativeOn()||!whole)return;
- try{nativeBr.refreshDrafts();const prefs=nativeBr.reminderPrefs(),on=Object.values(prefs).some(x=>x.on),args={stackedToday:nativeStacked(),bedtime:nativeBedtime()};if(evImportMod)evImportMod.pushFoldAlarms(nativeBr,{...args,on,events:ipoShownList(whole.events),now:Date.now(),storage:globalThis.localStorage});else if(on)nativeBr.pushReminders(args);}catch{/* 다리 오류가 화면을 막지 않는다. V12F: 가져온 일정 알림도 같은 전체 목록으로 */}
+ try{nativeBr.refreshDrafts();const prefs=nativeBr.reminderPrefs(),on=Object.values(prefs).some(x=>x.on),args={stackedToday:nativeStacked(),bedtime:nativeBedtime(),game:typeof playAlarmGame==='function'?playAlarmGame():null};if(evImportMod)evImportMod.pushFoldAlarms(nativeBr,{...args,on,events:ipoShownList(whole.events),now:Date.now(),storage:globalThis.localStorage});else if(on)nativeBr.pushReminders(args);}catch{/* 다리 오류가 화면을 막지 않는다. V12F: 가져온 일정 알림도 같은 전체 목록으로 */}
  const n=nativeBr.pending().length;if(n!==nativeSeen&&view==='HOME'&&!$('workspace').hidden){nativeSeen=n;void render();}else nativeSeen=n;
  nativeWidget(true);
 }
@@ -585,6 +585,14 @@ import('./pc-toast.mjs').then(m=>{pcToastMod=m;pcToastRun=m.createToastRunner({s
 let chimeMod=null,chimeCtl=null,brickWatch=null;
 const liveFold=()=>chimeMod?.foldDevice(nativeBr?.available?.(),globalThis.navigator?.userAgent)??false;
 const brickWatchStart=()=>{if(brickWatch||!chimeMod||!pcToastMod)return;brickWatch=pcToastMod.createBrickWatch({surface:()=>mdSurface,ready:()=>mdUnlocked,enabled:()=>chimeMod.loadLiveSettings(globalThis.localStorage,{fold:liveFold()}).brickToast,covered:()=>pcToastMod.appCovered(document),read:()=>chimeMod.brickProgress({timer:lifeSt?.timer??null,nowIso:new Date().toISOString(),study:whole?.study??null,draftCard:lifeSt?.studyCard?.card??null}),send:body=>api('/api/pc-toast',body),storage:globalThis.localStorage});brickWatch.start();};
+// V22D (P10): 오늘 퀘스트(08:30~, 쌓기 전) · 다음 건물 직전(벽돌 토스트 뒤 1장 남음) 토스트 돌리개(pc-toast createPlayToastRunner). 위 pcToastMod(import 한 곳)를 그대로 쓴다.
+// 오늘 화면을 처음 그릴 때(playQuestOf) 한 번 만든다: 1분 타이머 하나, 다른 표면이면 첫 틱에 멈춤. 종류마다 설정 스위치, 하루 1번, 보내는 것 = 종류와 숫자뿐.
+let playToastRun=null;
+function playToastStart(){if(playToastRun||typeof pcToastMod?.createPlayToastRunner!=='function')return;playToastRun=pcToastMod.createPlayToastRunner({surface:()=>mdSurface,ready:()=>mdUnlocked,read:()=>api('/api/whole-life').then(w=>freshView({whole:w},FRESH_START).whole),send:body=>api('/api/pc-toast',body),storage:globalThis.localStorage,near:playNearLeft});playToastRun.start();}
+function playNearLeft(){
+ const p=chimeMod?.brickProgress({timer:lifeSt?.timer??null,nowIso:new Date().toISOString(),study:whole?.study??null,draftCard:lifeSt?.studyCard?.card??null})??null;
+ return p&&!p.forgotten&&pcToastMod?.nearLeftOf?pcToastMod.nearLeftOf({life:whole?.life??null,study:whole?.study??null,today:kstDay(),todayBricks:p.todayBricks}):null;
+}
 import('./study-chime.mjs').then(m=>{chimeMod=m;chimeCtl=m.installStudyChime({storage:globalThis.localStorage,fold:liveFold,timer:()=>mdSignedOut?null:lifeSt?.timer??null});brickWatchStart();if(!$('workspace').hidden&&view==='SETTINGS')void render();}).catch(()=>{chimeMod=null;chimeCtl=null;});
 // ---- PC 집중 측정(B6): PC 앱(APP_SHELL)에서만 불러오고, 설정 스위치(기본 끔)를 켰을 때만 오늘 화면에 카드가 보인다. host가 ActivityWatch(127.0.0.1:5600)를 GET으로만 읽어 숫자·시각 구간만 돌려준다.
 // 측정값은 어디에도 자동으로 더하지 않는다. "확인하고 담기"를 누를 때만 타이머·기록과 겹치지 않는 구간이 오늘 공부 초안의 세션이 된다(연산 0, "오늘 쌓기"에 합쳐짐).
@@ -635,15 +643,31 @@ function playHome(root){
  const blk=P.blockOfHm(v.hm),next=rows.find(r=>r.canFocus&&r.block===blk)??rows.find(r=>r.canFocus)??null;
  const study=!studyOn()?null:next?{sub:next.name+(next.showTitle?' · '+next.title:'')+' · 30분이면 벽돌 1장',target:P.planTarget(next.id)}:v.subject?{sub:v.subject.name+' · 30분이면 벽돌 1장',target:P.PLAY_TARGETS.focus}:null;
  const H=Object.fromEntries(v.habits.map(h=>[h.id,h])),ht=id=>H[id]?P.habitTarget(id,H[id].kind,{meal:H[id].meal,minutes:H[id].target}):null;
- const quests=P.questRows({hm:v.hm,daily:v.daily,plan:rows,diary:v.diary,weekReview:(()=>{try{return Boolean(weekReviewMod?.renderWeekReviewEntry(lifeCtx()));}catch{return false;}})(),myQuest:v.myQuest,yesterday:v.yesterday,habitTarget:ht,studyTarget:study?.target});
+ const quests=playQuestOf(v,day,ht,P.questRows({hm:v.hm,daily:v.daily,plan:rows,diary:v.diary,weekReview:(()=>{try{return Boolean(weekReviewMod?.renderWeekReviewEntry(lifeCtx()));}catch{return false;}})(),myQuest:v.myQuest,yesterday:v.yesterday,habitTarget:ht,studyTarget:study?.target}));
  const tone=playTone(),g=P.habitGroups(v.habits,v.hm);
- const now=P.pickNow({hm:v.hm,timer:v.timer,bandBad:tone.band?.tone==='bad'?tone.band:null,habits:H,restDay:v.restDay,bricks:v.bricks,goalBricks:v.goalBricks,study,quests:quests.all});
+ const hero=playHeroIo(v,study);   // V22C 히어로 · 다음 보상 · 시즌(play-hero). 못 불러오면 null = 예전 HUD. 다음 보상 직전이면 큰 단추 부제 앞에 "30분이면 … 완성"
+ const now=P.pickNow({hm:v.hm,timer:v.timer,bandBad:tone.band?.tone==='bad'?tone.band:null,habits:H,restDay:v.restDay,bricks:v.bricks,goalBricks:v.goalBricks,study,quests:quests.all,closed:playClosed(v)});
+ const fix=playFixView(v,quests,now);   // V22F: 쉬는 날 집중 후보 빼기(M8) · 한 줄 알림(H2 다리 · M2 남은 벽돌) · 알림 예약 값(11)
  const chipSub={habit:g.now.slice(0,2).map(h=>h.name).join(' · ')||'오늘 습관',study:'벽돌 · 복습',plan:next?'다음: '+next.name:'계획 · 달력',money:'빠른 지출 · 금고',mood:'한 줄 남기기',more:'한눈 · 저장 상태'};
  const play=P.renderPlayToday(document,root,playSt,{date:day,dateText:Number(day.slice(5,7))+'/'+Number(day.slice(8))+' '+'일월화수목금토'[dow],hm:v.hm,timeText:(v.hm<'12:00'?'오전 ':'오후 ')+v.hm,level:v.level,streak:v.streak,xp:v.xp,goal:v.goal,
-  bricks:v.bricks,goalBricks:v.goalBricks,pending:pendingStackTotal(),tone,now,quests,chipSub,week:v.week,habitChips:g,wide:playWide()},{status:openPlayStatus,dayNav:playDayNav,stack:playStack,settle:openPlaySettle,level:openPlayLevel,habit:openPlayHabit,tower:()=>navigate('PROGRESS')});
+  bricks:v.bricks,goalBricks:v.goalBricks,pending:pendingStackTotal(),tone,now:fix.now,quests,chipSub,week:v.week,habitChips:g,wide:playWide(),restDay:v.restDay,note:fix.note,moneyXp:v.moneyXp,
+  ...(P.streakRisk?{qualified:v.qualified,riskStreak:v.riskStreak,habitsDone:v.habitsDone,habitsTotal:v.habitsTotal,streakMult:v.streakMult,nowMs:Date.now(),goalMark:lifeUi.readPlayMark?.('goal',globalThis.localStorage)??null}:{})},   // V22B: 연속 칩·위험 줄·연속 체크·목표 달성(값 = playView가 엔진에서 읽은 것)
+  {status:openPlayStatus,dayNav:playDayNav,stack:playStack,settle:openPlaySettle,level:openPlayLevel,habit:openPlayHabit,feel:playFeelGet(),goalSeen:d=>lifeUi.markPlay?.('goal',d,globalThis.localStorage),tower:()=>navigate('PROGRESS'),
+  hero:hero?.draw??null,questCard:typeof playQuestIo==='function'?playQuestIo(v,quests):null});   // V22C: 히어로 · V22D 퀘스트 카드(playQuestIo는 V22D가 정의, 없으면 예전 퀘스트 블록)
+ if(hero&&play.side)hero.side(play.side);   // 폴드·PC 2열: 오른쪽 열 맨 위 "메인 퀘스트" 카드
  if(whole.fin)add(play.rest,add(el('div',null,'lb-play-money'),button('빠른 지출',()=>openQuickExpense(whole.fin),'primary')));   // 돈 칩 맨 위(오늘 요약 줄 [빠른 지출]과 같은 시트)
  playLoopAfter({...v,dateText:Number(day.slice(5,7))+'월 '+Number(day.slice(8))+'일 ('+'일월화수목금토'[dow]+')'},quests);   // V20C: 아침 수락 · 오늘 클리어 · 습관 자세히 시트 새로 고침(그린 뒤)
  return play;
+}
+// V22B_PLAY_FEEL 손맛: 체크·벽돌·클리어 소리(study-chime createChime을 따로 한 벌 — 집중 소리와 따로, 설정 = 이 기기 lb.live.settings.v1의 "체크 소리") · 진동(navigator.vibrate, "진동"). 둘 다 기본 켬.
+// AudioContext는 사용자 동작(손 뗌·클릭·키, 잡는 단계라 단추 처리보다 먼저) 안에서만 만든다. 소리·진동은 방금(5초 안) 누른 뒤 화면이 보일 때만(동기화로 XP가 늘어도 조용). 못 불러오면 소리·진동 없이 그대로.
+let playFeel=null;
+function playFeelGet(){
+ if(playFeel||!playMod?.createFeel||!chimeMod?.createChime)return playFeel;
+ const feel=()=>chimeMod.loadLiveSettings(globalThis.localStorage,{fold:liveFold()});
+ playFeel=playMod.createFeel({chime:chimeMod.createChime({soundOn:()=>playMod.feelSettings(feel()).checkSound}),notes:{brick:chimeMod.BRICK_NOTES},settings:feel,nav:globalThis.navigator,doc:document});
+ for(const t of ['pointerup','click','keydown'])document.addEventListener(t,playFeel.touch,true);
+ return playFeel;
 }
 // HUD [쌓기 n] = "아직 안 쌓은 입력" 줄의 [지금 쌓기]와 같은 단추(없으면 오늘 카드 [오늘 쌓기]).
 function playStack(){(document.querySelector('#pending-stack:not([hidden]) .pending-stack-btn')??document.querySelector('#play-rest .life-stack-btn'))?.click();}
@@ -1126,6 +1150,22 @@ function glancePanel(){
   {view:'STUDY',label:'공부',line:()=>studyOn()?studyUi.studyHomeLine(hltCtx(),studySt):null},
  ],navigate);
 }
+// ---- V22D_PLAY_QUEST 퀘스트 층(play-quest.mjs): 오늘 첫 화면 퀘스트 카드 머리 = [오늘 · 이번 주 · 큰 것]. 오늘 = questRows + 돈·건강 줄(P9) + 행운 표시, 이번 주·큰 것 = 엔진 값 그대로.
+// 누르면 기존 길만: 오늘 줄 = play-today press(아래 기존 단추), 이번 주·큰 것 = 기존 퀘스트 시트(openQuestSheet) · 탑 탭 · 계획 탭. 기록·저장소 쓰기 0. 못 불러오면 예전 "오늘 퀘스트" 그대로.
+let questMod=null;
+import('./play-quest.mjs').then(m=>{questMod=m;if(view==='HOME'&&!$('workspace').hidden)void render();}).catch(()=>{questMod=null;});
+function playQuestOf(v,day,ht,base){
+ playToastStart();
+ if(!questMod)return base;
+ try{
+  const Q=questMod,today=Q.todayRows(base,{p9:Q.p9Rows({hm:v.hm,fin:whole.fin??null,today:day,ach:v.preview??v.ach,habits:v.habits}),hm:v.hm,lucky:Q.luckyOf(v.ach),boss:Q.bossOpenRows?.(v.ach)??[]});   // V22F H3: 열린 보스 줄
+  const unit=studyOn()&&rangeMod&&rangeSt?.flow?(()=>{try{return rangeMod.planFor(rangeCtx(),rangeSt)?.plan??null;}catch{return null;}})():null;
+  const week=Q.weekRows({ach:v.ach,myQuest:v.myQuest,myTarget:ht('uq-1'),unit,weekReview:base.all.some(r=>r.key==='week')}),big=Q.bigRows({ach:v.ach,life:shownWhole().life??null,today:day});
+  today.card=(doc,o)=>Q.renderQuestCard(doc,o.st,{date:o.date,today,week,big,shown:o.shown},{press:o.press,sheet:()=>playQuestSheet(v,day),season:()=>playSeason&&heroMod?openPlaySeason(playSeason):navigate('PLANS'),tower:()=>navigate('PROGRESS')});
+  return today;
+ }catch{return base;}
+}
+function playQuestSheet(v,day){const ctx=lifeCtx();ctx.questSheet?.({doc:document,ach:v.ach,preview:v.preview,today:day,life:shownWhole().life??null,money:ctx.money?.(day)??null,kit:uiKit,sheet:towerSheet,ctx});}
 // ---- V20C_PLAY_LOOP "손이 가는 오늘" 2(play-today): 아침 퀘스트 수락 카드 · 밤 정산 시트(+ 내일 첫 할 일 한 줄) · 오늘 클리어 · Lv 배지 시트 · 습관 칩 자세히 시트 · 폴드·PC 2열.
 // 쓰기는 기존 길만: [받기]·내일 한 줄 = plan-today acceptPlanOffer·putPlanLine(기존 commitPlan → PLAN_DAY 1개 = 연산 1), [쌓고 마감] = HUD [쌓기 n]과 같은 기존 쌓기 단추(playStack).
 // 이 기기 설정은 아침 카드를 본 날 하나(life-ui readMorningMark·markMorning, 주간 백업 표시와 같은 종류 · 기록 아님 · 실패해도 무시). 시트 안의 캐릭터·습관 칸은 오늘 화면의 그 노드를 빌려 갔다가 닫으면 제자리(같은 핸들러).
@@ -1148,8 +1188,9 @@ function playLoopAfter(v,quests){
   if(playHabitOpen){const n=document.querySelector('#play-rest .life-habit[data-habit-id="'+playHabitOpen.id+'"]');if(n&&n!==playHabitOpen.cell){playHabitOpen.back=playBorrow(n);playHabitOpen.body.replaceChildren(n);playHabitOpen.cell=n;}}
   if(!playMod||view!=='HOME'||!$('play-today'))return;
   const fin=quests.rows.filter(r=>r.state==='done'||r.state==='pending').length;   // 끝낸 것 = 쌓은 것 + 쌓기 전 미리보기로 끝난 것(퀘스트 줄 ✓와 같은 값)
+  if(playMod.bricksOkOf)playSt.clearGate={date:v.date,ok:playMod.bricksOkOf(v)};   // V22F M2: 오늘 클리어 = 퀘스트 전부 + 오늘 목표 벽돌(쉬는 날은 벽돌 조건 없음) · 표시만(XP 0)
   if(playMod.clearMoment(playSt,{date:v.date,done:fin,total:quests.rows.length}))openPlayClear();
-  else playMorningMaybe(v);
+  else if(!playRestartMaybe(v))playMorningMaybe(v);   // V22B: 연속이 끊긴 뒤 처음 = 다시 시작 카드가 아침 카드보다 먼저(닫으면 아침 카드)
  },0);
 }
 function playMorningMaybe(v){
@@ -1163,12 +1204,27 @@ function playMorningMaybe(v){
  dlg=playDialog(playMod.PLAY_LOOP_TEXT.morning,body,'lb-play-dlg-morning');
  dlg?.addEventListener('close',()=>{playMorningOpen=false;lifeUi.markMorning(v.date,globalThis.localStorage);});   // 받기·나중에·닫기 모두 = 그날 다시 안 뜸(이 기기)
 }
+// V22B 다시 시작 카드: 어제 연속이 0(엔진 날짜별 streak)이고 그 전에 연속이 있었으며 오늘은 아직 기준 전일 때, 끊김 하나에 1번(이 기기 표시 = 끊기기 전 마지막 연속 날, life-ui markPlay).
+// [다시 시작] = 닫기. 점화 줄 = 엔진 점화 상수 그대로(매일 첫 공부 보너스, 공부를 쓸 때만). 기록·XP 0.
+function playRestartMaybe(v){
+ if(!playMod?.restartOf||!lifeUi?.readPlayMark||!towerSheet||document.querySelector('dialog[open]'))return false;
+ const r=playMod.restartOf({days:v.streakDays,qualified:v.qualified,mark:lifeUi.readPlayMark('restart',globalThis.localStorage)});
+ if(!r)return false;
+ lifeUi.markPlay('restart',r.key,globalThis.localStorage);
+ let dlg=null;
+ const body=playMod.renderRestart(document,{...r,ignite:studyOn()?v.ignite:null},{close:()=>dlg?.close()});
+ dlg=playDialog(playMod.PLAY_FEEL_TEXT.restart,body,'lb-play-dlg-restart');
+ if(!dlg)return false;
+ dlg.addEventListener('close',()=>playMorningMaybe(v));
+ return true;
+}
 function openPlaySettle(){
  const v=playLoopV;if(!v||!towerSheet)return;
  let dlg=null;
  const body=playMod.renderSettle(document,v,{finish:line=>{
    const r=line?planTodayMod?.putPlanLine?.(playPlanCtx(),shifted(v.date,1),{subjectId:v.subject?.id??null,title:line,block:'M'})??null:null;   // 비우면 쓰기 0 · 쓰면 내일 PLAN_DAY 줄 1개
    if(r?.code)return playPlanError(r.code);
+   playCloseMark(v);   // V22F M3: 마감 표시(이 기기, 04:00에 풀림) → 큰 단추 "오늘 마감 ✓"
    dlg?.close();
    void playAfterBusy(playStack);   // 계획 저장(기존 작업 잠금)이 끝난 뒤 기존 쌓기(HUD [쌓기 n]과 같은 단추)
    return null;
@@ -1178,14 +1234,15 @@ function openPlaySettle(){
 function openPlayClear(){
  const v=playLoopV;if(!v||!towerSheet)return;
  let dlg=null;
- const body=playMod.renderClear(document,{total:v.quests.total,streak:v.streak,xp:v.xp,bricks:v.bricks,title:playTitleNode(v),combos:v.combos},{settle:()=>{dlg?.close();openPlaySettle();},close:()=>dlg?.close()});
+ const body=playMod.renderClear(document,{total:v.quests.total,streak:v.streak,xp:v.xp,bricks:v.bricks,title:playTitleNode(v),combos:v.combos,goal:v.goal,ydayXp:v.ydayXp},{settle:()=>{dlg?.close();openPlaySettle();},close:()=>dlg?.close()});
  dlg=playDialog(playMod.PLAY_LOOP_TEXT.clear,body,'lb-play-dlg-clear');
+ playFeel?.cue('clear');   // V22B: 오늘 클리어 = 세 음 · 진동(방금 누른 뒤만)
 }
 function openPlayLevel(){
  const v=playLoopV;if(!v||!towerSheet)return;
  const ch=document.querySelector('#play-rest #today-char'),back=ch?playBorrow(ch):null;
  let dlg=null;
- const body=playMod.renderLevel(document,{levels:v.levels,title:playTitleNode(v),char:ch},{tower:()=>{dlg?.close();navigate('PROGRESS');}});
+ const body=playMod.renderLevel(document,{levels:v.levels,title:playTitleNode(v),char:ch,streak:v.streak,multNow:v.multNow,multNext:v.multNext},{tower:()=>{dlg?.close();navigate('PROGRESS');}});
  dlg=playDialog(playMod.PLAY_LOOP_TEXT.level,body,'lb-play-dlg-level');
  dlg?.addEventListener('close',()=>back?.());
 }
@@ -1195,6 +1252,73 @@ function openPlayHabit(id){
  playHabitOpen={id,cell,body,back:playBorrow(cell)};add(body,cell);
  const dlg=playDialog(name+' · '+playMod.PLAY_LOOP_TEXT.hbMore,body,'lb-play-dlg-habit');
  dlg?.addEventListener('close',()=>{const o=playHabitOpen;playHabitOpen=null;o?.back?.();});
+}
+// ---- V22F_PLAY_FIXES(14일 여정 점검 V22S 흠): 마감 뒤 큰 단추(M3) · 쉬는 날 집중 후보 빼기(M8) · 한 줄 알림(H2 다리 · M2 남은 벽돌) · Fold 알림 본문·다시 예약·집중 끝(11, 웹만).
+// 이 기기 표시는 life-ui(readCloseMark·markClose·readBridgeMark·markBridge, 아침 카드 표시와 같은 종류 · 기록 아님). 값 = playView가 엔진에서 읽은 것. 기록 쓰기 0.
+function playClosed(v){
+ if(!playMod?.closedNow||!lifeUi?.readCloseMark||!playMod.closedNow(lifeUi.readCloseMark(globalThis.localStorage),v.date,v.hm))return null;
+ let next=null;try{const r=planTodayMod?.todayPlanModel({life:shownWhole().life??null,study:whole.study??null,date:shifted(v.date,1),today:v.date,timer:null,draft:null,marks:null})?.rows??[];next=r[0]?r[0].name+(r[0].showTitle&&r[0].title?' · '+r[0].title:''):null;}catch{next=null;}   // 정산 시트 "내일 첫 할 일"이 들어간 내일 계획 첫 줄
+ return {sub:playMod.closedSub({grade:playMod.gradeOf?.(v.xp,v.goal)?.key??null,tomorrow:next})};
+}
+function playCloseMark(v){if(playMod?.closeRelease&&lifeUi?.markClose)lifeUi.markClose(playMod.closeRelease(v.date,v.hm),globalThis.localStorage);}
+let playGame=null,playAlarmSeen=null;
+function playFixView(v,quests,now){
+ const P=playMod,out={now:P.restDayNow?P.restDayNow(now,v.restDay):now,note:null};
+ try{
+  const mark=lifeUi.readBridgeMark?.(globalThis.localStorage)??null,b=P.bridgeNote?.({days:v.streakDays,today:v.date,streak:v.streak,mark})??null;
+  if(b){if(!mark||mark.b!==b.key)lifeUi.markBridge?.(b.key,v.date,globalThis.localStorage);out.note=b;}   // 다리 한 줄은 처음 보인 그날만
+  else{const fin=quests.rows.filter(r=>r.state==='done'||r.state==='pending').length;out.note=P.clearNote?.({done:fin,total:quests.rows.length,restDay:v.restDay,bricks:v.bricks,goalBricks:v.goalBricks})??null;}
+ }catch{out.note=null;}
+ const need=v.qualified||!(v.habitsTotal>0)?null:Math.max(1,Math.ceil(v.habitsTotal/2)-(v.habitsDone??0));   // play-today streakRisk와 같은 규칙(셈 습관 절반)
+ playGame={quests:quests.total,streak:v.riskStreak??v.streak,need,qualified:Boolean(v.qualified)};
+ playAlarmsMaybe();
+ return out;
+}
+// 알림 예약 값(예약 시점 값): 퀘스트 수 · 연속 · 연속까지 남은 습관 수 · 집중 타이머가 다음 벽돌(30분)이 되는 시각. 글에는 숫자만(과목·금액·일기 0).
+function playAlarmGame(){if(!playGame)return null;const at=nativeUi?.focusAlarmAt?.(lifeSt?.timer??null,Date.now())??null;return {...playGame,focusAt:at};}
+// 값이 바뀔 때만(쌓은 뒤 · 연속·남은 수가 바뀜 · 집중 시작·끝) 앱 열기·돌아오기와 같은 전체 목록 길(nativeResume)로 다시 예약.
+function playAlarmsMaybe(){
+ if(typeof nativeOn!=='function'||!nativeOn()||!whole||!nativeUi?.gameReminderKey)return;
+ const key=nativeUi.gameReminderKey(playAlarmGame(),nativeStacked());if(key===playAlarmSeen)return;
+ playAlarmSeen=key;setTimeout(nativeResume,0);
+}
+// ---- V22C_PLAY_HERO "살아 있는 첫 화면" 1(play-hero.mjs, 설계 V22A DESIGN 2·3·4절): HUD → 히어로 카드(오늘의 캐릭터 64px · 칭호 · 변신 막대 / 연속 · 오늘 XP · [쌓기 n] · 상태 점 /
+// 쟁반 = 시즌 D-day + 다음 보상 1개) + 시즌 시트(기존 시트) + 폴드·PC 오른쪽 열 맨 위 "메인 퀘스트" 카드. 값은 기존 계산만(playView todayMin·lifeStage · achieve/previewAchieve 결과 ·
+// 칭호 currentTitle · 연간 계획표 칸은 문이 열렸을 때만). 쓰기·기기 저장 0. 누르면 기존 길(Lv 시트 · 탑 탭 · 업적 시트 · 퀘스트 시트 · 계획 탭 연간 보기)만.
+let heroMod=null;import('./play-hero.mjs').then(m=>{heroMod=m;if(!$('workspace').hidden&&view==='HOME')void render();}).catch(()=>{heroMod=null;});
+let playSeason=null;   // V22E: 마지막으로 그린 시즌 값(퀘스트 층 "큰 것" 메인 퀘스트 줄을 누르면 같은 시즌 시트). 메모리뿐.
+function playHeroIo(v,study){
+ playSeason=null;
+ if(!heroMod||!playSt)return null;
+ try{
+  const H=heroMod,life=whole.life??null,money=moneyFacts(whole.fin??null,v.date),on=Boolean(studyOn()),now=v.preview??v.ach;
+  const title=achvPanelMod?.currentTitle?.({ach:v.ach,life,money,storage:globalThis.localStorage,st:achvSt})?.name??null;
+  const hv=H.heroView({todayMin:v.todayMin,level:v.level,title,lifeStage:v.lifeStage,study:on});
+  const next=H.pickNext(H.nextState({now,life,money,heroShown:Boolean(hv.char)}));
+  const season=H.seasonView({life,study:whole.study??null,today:v.date,now,yearRaw:yearMod&&yearDoorOpen()?yearRaw():null,studyOn:on});
+  const near=H.nearFocusText(next);if(near&&study)study.sub=near+' · '+study.sub;   // 직전: 큰 단추 "집중 시작" 부제(시안 AFTER_p360_4_near)
+  playSeason=season;
+  // V22E 규칙 A4: 문제 띠가 있으면 V22B 위험 줄은 따로 안 그리므로(play-today) 같은 글을 쟁반 오른쪽 칸이 대신 쓴다. 판정 = play-today와 같은 streakRisk · 같은 값(playView가 엔진에서 읽은 것).
+  const band=playTone().band??null,rk=band&&v.qualified!==undefined&&playMod?.streakRisk?playMod.streakRisk({hm:v.hm,streak:v.riskStreak??v.streak,qualified:v.qualified,done:v.habitsDone,total:v.habitsTotal}):null;
+  const h={...hv,art:Boolean(H.AVATAR_ART_READY),morph:H.morphMoment(playSt,{date:v.date,h:hv.char?.h??null}),next,season,risk:rk?.state==='risk'?rk.text:null,riskShort:H.riskShortText?.(rk)??null,xp:v.xp,goal:v.goal,timer:Boolean(v.timer)};
+  const io={level:openPlayLevel,season:season?()=>openPlaySeason(season):null,next:n=>playHeroGo(n,v),risk:openPlayLevel,morph:h=>H.morphMoment(playSt,{date:v.date,h}),   // 위험 칸 = Lv 시트(맨 위 "연속 n일 ×배수 · 다음 배수까지", 다음 보상 streak와 같은 길)
+   minutes:()=>H.heroMinutes({study:whole.study??null,date:v.date,draftCard:lifeSt?.studyCard?.card??null,timer:lifeSt?.timer??null,nowIso:new Date().toISOString()})};
+  return {draw:(doc,parts)=>H.renderHero(doc,parts,h,io),side:side=>{if(season)side.prepend(H.renderSeasonCard(document,season,{season:io.season}));}};
+ }catch{return null;}
+}
+function playHeroGo(n,v){
+ const life=whole.life??null,money=moneyFacts(whole.fin??null,v.date);
+ if(n.go==='tower')navigate('PROGRESS');
+ else if(n.go==='level')openPlayLevel();
+ else if(n.go==='achv')achvPanelMod?.openAchvSheet({doc:document,ach:v.ach,life,money,sheet:towerSheet});
+ else if(n.go==='quest')lifeCtx().questSheet?.({doc:document,ach:v.ach,preview:v.preview,today:v.date,life,money,kit:uiKit,sheet:towerSheet,ctx:lifeCtx()});
+ else if(n.go==='char')document.querySelector('#play-rest #today-char')?.click();
+}
+function openPlaySeason(s){
+ if(!heroMod||!towerSheet)return;
+ let dlg=null;
+ const body=heroMod.renderSeason(document,s,{year:lifePlan&&planSt?()=>{dlg?.close();planSt.view='YEAR';planSt.far='YEAR';navigate('PLANS');}:null,tower:()=>{dlg?.close();navigate('PROGRESS');}});
+ dlg=playDialog(heroMod.HERO_TEXT.sheet,body,'lb-play-dlg-season');
 }
 function renderHome(root){
  const play=playHome(root);if(play)root=play.rest;
@@ -3017,7 +3141,8 @@ function renderFreshSettings(root){
 }
 function renderSettings(root){if(hltUi)add(root,hltUi.renderHealthSwitch({...hltCtx(),storage:globalThis.localStorage,onSwitch:()=>{if(!hltOn()&&view==='HEALTH')view='HOME';void render();}}));if(studyUi)add(root,studyUi.renderStudySwitch({...hltCtx(),storage:globalThis.localStorage,onSwitch:()=>{if(!studyOn()&&view==='STUDY')view='HOME';void render();}}));if(lifeUi&&lifeSt)add(root,lifeUi.renderSubjectColors(lifeCtx(),lifeSt));if(nativeOn())nativeUi.renderNativeSettings(root,{h:{el,add,button},kit:{toggle:uiKit.toggle},br:nativeBr,exams:nativeLife.lifeDefs(whole.life).exams,stackedToday:nativeStacked,bedtime:nativeBedtime,status});if(nativeOn())nativeUi.renderMirrorSettings(root,{h:{el,add,button},kit:uiKit,br:nativeBr,views:nativeMirrorViews,rerender:()=>render()});if(stateExportMod&&uiKit)stateExportMod.renderStateExport(root,{h:{el,add,button},kit:uiKit,surface:mdSurface,views:stateViews,now:()=>new Date().toISOString(),storage:lifeCtx().storage,send:stateSend});if(stateExportMod&&uiKit)stateExportMod.renderWidgetFile(root,{h:{el,add,button},kit:uiKit,surface:mdSurface,storage:globalThis.localStorage,changed:()=>void pcWidget()});if(finTxMod&&uiKit)finTxMod.renderFinTxExport(root,{h:{el,add,button},kit:uiKit,surface:mdSurface,storage:globalThis.localStorage,run:()=>finTxMod.exportFinTx(finTxCtx()),clear:()=>finTxMod.clearFinTx(finTxCtx())});if(recordsMod)add(root,recordsMod.renderRecordsDoor(hltCtx()));renderFreshSettings(root);if(statusView)add(root,statusView.renderLadderResetSlot(document));const info=section('앱 정보');add(info,row('앱 버전',String(whole.version).replace(/-.*$/,'')));const ax=whole.runtimeContract,tech=add(el('details'),el('summary','업데이트 기술 정보'));if(ax)add(tech,el('p','STORE '+ax.storeFormatVersion+' · DOMAIN '+ax.domainSchemaVersion+' · SYNC '+ax.syncProtocolVersion,'path'));add(info,tech);
  if(chimeMod&&uiKit)chimeMod.renderLiveSettings(root,{h:{el,add},kit:uiKit,storage:globalThis.localStorage,fold:liveFold(),wakeSupported:chimeCtl?.wake.supported()??false,onChange:()=>chimeCtl?.gesture()});
- if(pcToastMod&&uiKit)pcToastMod.renderToastSettings(root,{h:{el,add},kit:uiKit,surface:mdSurface,storage:globalThis.localStorage,issue:()=>pcToastRun?.issue()??brickWatch?.issue()??null,brick:chimeMod?{on:()=>chimeMod.loadLiveSettings(globalThis.localStorage,{fold:liveFold()}).brickToast,set:v=>{chimeMod.setLiveSetting('brickToast',v,globalThis.localStorage,{fold:liveFold()});}}:null});
+ if(chimeMod&&uiKit&&playMod?.renderFeelSettings)playMod.renderFeelSettings(root,{h:{el,add},kit:uiKit,read:()=>chimeMod.loadLiveSettings(globalThis.localStorage,{fold:liveFold()}),set:(k,on)=>{chimeMod.setLiveSetting(k,on,globalThis.localStorage,{fold:liveFold()});},vibrateSupported:typeof globalThis.navigator?.vibrate==='function'});   // V22B: 체크 소리 · 진동(이 기기, 기본 켬)
+ if(pcToastMod&&uiKit)pcToastMod.renderToastSettings(root,{h:{el,add},kit:uiKit,surface:mdSurface,storage:globalThis.localStorage,issue:()=>pcToastRun?.issue()??brickWatch?.issue()??null,brick:chimeMod?{on:()=>chimeMod.loadLiveSettings(globalThis.localStorage,{fold:liveFold()}).brickToast,set:v=>{chimeMod.setLiveSetting('brickToast',v,globalThis.localStorage,{fold:liveFold()});}}:null,play:true});
  if(evImportMod&&uiKit)evImportMod.renderIpoShowSettings(root,{h:{el,add,button},kit:uiKit,storage:globalThis.localStorage,changed:ipoChanged});   // V19A: 공모주 일정 켜기/끄기(모든 기기, 달력 카드 머리 스위치와 같은 이 기기 설정)
  if(evImportMod&&uiKit)evImportMod.renderIpoAutoSettings(root,{h:{el,add,button},kit:uiKit,surface:mdSurface,storage:globalThis.localStorage,run:()=>ipoAuto?ipoAuto.importNow():Promise.resolve('OFF')});   // V14_IPO_AUTO: PC 앱에서만 칸이 보인다
  focusLoad();if(focusMod&&uiKit)focusMod.renderFocusSettings(root,{h:{el,add},kit:uiKit,surface:mdSurface,storage:globalThis.localStorage,onSwitch:()=>{void render();}});
