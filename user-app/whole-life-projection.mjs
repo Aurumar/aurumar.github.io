@@ -14,6 +14,7 @@ import {loanTitle,loanRawView,LOAN_TYPES} from './public/loan-model.mjs';   // V
 import {assetTitle,assetRawView,ASSET_TYPES} from './public/asset-model.mjs';   // V18B 자산 목록 · 순자산
 import {yearTitle,yearRawView,YEAR_TYPES} from './public/year-grid-model.mjs';   // V19B 과목별 연간 계획표
 import {fixedTitle,fixedRawView,FIXED_TYPES} from './public/fixed-model.mjs';   // V19C 고정 지출 · 카드 결제 주기
+import {xferTitle,xferRawView,XFER_TYPES} from './public/uni-board.mjs';   // V24D 지원 대학 보드 소유자 값
 import {finView} from './fin-projection.mjs';
 import {WL_FORMAT,DOMAIN_CODES,DOMAIN_NAMES,effectiveActions,entityKey,emptyDomain,financeTotals,shiftDate,dateOK,shape} from './whole-life-model.mjs';
 
@@ -41,8 +42,8 @@ export function wholeHistory(graph,orderedOperations=null){
       if(v.format===FORMATS.definition){
         context.set(v.actionId,{title:v.title,domain:null});type='ACTION';title=v.title;
       }else if(v.format===WL_FORMAT){
-        type=v.entityType;domain=type==='DOMAIN'?v.entityId:type==='FINANCE'||type.startsWith('FIN_')?'E':type.startsWith('HLT_')?'B':INVEST_TYPES.includes(type)||LOAN_TYPES.includes(type)?'E':ASSET_TYPES.includes(type)?'E':YEAR_TYPES.includes(type)?'F':FIXED_TYPES.includes(type)?'E':type.startsWith('STUDY_')?'F':type==='LIFE_DAY'||type==='HABIT_DEF'||type==='DIARY_DAY'||type==='WEEK_REVIEW'?'C':type==='SUBJECT_DEF'||type==='EXAM_SCHEDULE'||type==='PLAN_GOAL'||type==='EXAM_RESULT'||type==='GAME_PROFILE'||type==='PLAN_DAY'?'F':v.data.domain??null;
-        title=type==='DOMAIN'?DOMAIN_NAMES[v.entityId]:type==='FINANCE'?v.data.snapshotDate+' 재정 스냅샷':type==='PREFERENCES'?'표시 설정':type.startsWith('FIN_')?finTitle(v):type.startsWith('HLT_')?hltTitle(v):CARD_TYPES.includes(type)?cardDayTitle(v):RANGE_TYPES.includes(type)?rangeDayTitle(v):INVEST_TYPES.includes(type)?investTitle(v):LOAN_TYPES.includes(type)?loanTitle(v):ASSET_TYPES.includes(type)?assetTitle(v):YEAR_TYPES.includes(type)?yearTitle(v):FIXED_TYPES.includes(type)?fixedTitle(v):type.startsWith('STUDY_')?studyTitle(v):LIFE_TYPES.includes(type)?lifeTitle(v):v.data.title;
+        type=v.entityType;domain=type==='DOMAIN'?v.entityId:type==='FINANCE'||type.startsWith('FIN_')?'E':type.startsWith('HLT_')?'B':INVEST_TYPES.includes(type)||LOAN_TYPES.includes(type)?'E':ASSET_TYPES.includes(type)?'E':YEAR_TYPES.includes(type)?'F':FIXED_TYPES.includes(type)?'E':XFER_TYPES.includes(type)?'F':type.startsWith('STUDY_')?'F':type==='LIFE_DAY'||type==='HABIT_DEF'||type==='DIARY_DAY'||type==='WEEK_REVIEW'?'C':type==='SUBJECT_DEF'||type==='EXAM_SCHEDULE'||type==='PLAN_GOAL'||type==='EXAM_RESULT'||type==='GAME_PROFILE'||type==='PLAN_DAY'?'F':v.data.domain??null;
+        title=type==='DOMAIN'?DOMAIN_NAMES[v.entityId]:type==='FINANCE'?v.data.snapshotDate+' 재정 스냅샷':type==='PREFERENCES'?'표시 설정':type.startsWith('FIN_')?finTitle(v):type.startsWith('HLT_')?hltTitle(v):CARD_TYPES.includes(type)?cardDayTitle(v):RANGE_TYPES.includes(type)?rangeDayTitle(v):INVEST_TYPES.includes(type)?investTitle(v):LOAN_TYPES.includes(type)?loanTitle(v):ASSET_TYPES.includes(type)?assetTitle(v):YEAR_TYPES.includes(type)?yearTitle(v):FIXED_TYPES.includes(type)?fixedTitle(v):XFER_TYPES.includes(type)?xferTitle(v):type.startsWith('STUDY_')?studyTitle(v):LIFE_TYPES.includes(type)?lifeTitle(v):v.data.title;
         if(type==='ACTION'){context.set(v.entityId,{title:v.data.title,domain:v.data.domain});actionId=v.entityId;}
       }else{
         type=v.format===FORMATS.result?'RESULT':v.format===MEASUREMENT_FORMAT?'MEASUREMENT':'RESTART';const current=context.get(v.actionId);
@@ -138,6 +139,7 @@ export function wholeLifeView(graph,date=clock().localDate,orderedOperations=nul
     assets:assetRawView(ASSET_TYPES.flatMap(type=>entities(graph,type))),   // V18B 자산 목록 · 날짜별 순자산(계산은 화면이 assetView로, 부채는 loans를 읽기만)
     yearPlans:yearRawView(YEAR_TYPES.flatMap(type=>entities(graph,type))),   // V19B 과목별 연간 계획표(사이클마다 1장, 화면은 지금 보는 사이클만)
     fixed:fixedRawView(FIXED_TYPES.flatMap(type=>entities(graph,type))),   // V19C 고정 지출 · 카드 결제 주기(계산은 화면이 fixedView로, 저장 0)
+    xferBoard:xferRawView(XFER_TYPES.flatMap(type=>entities(graph,type))),   // V24D 지원 대학 보드 소유자 값(1장, 판정은 화면이 readiness로, 저장 0)
     home:{priorityActions:actions.filter(a=>a.active).slice(0,5),restartPoints:actions.filter(a=>a.restartPoint.trim()),
       upcoming:expandCalendar(events,plans,date,shiftDate(date,90)).filter(r=>!r.cont).slice(0,10),
       activePlans:plans.filter(p=>['ACTIVE','MAINTAIN'].includes(p.data.status)),

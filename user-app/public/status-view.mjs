@@ -5,6 +5,7 @@
 import {STUDY_STAGES,FINAL_STAGE,GOLD_TIERS,goldTierOf,STAR_EVERY_HOURS,AVATAR_ART_READY,FULL_EFFECT_MIN,RECENT_DAYS,artFile,lifetimeMinutes,recentMinutes,stageOf,progressOf,todayEffectOf,todayMinutes,hoursText,hoursLeftText,perDayText,shortDate,hmText,clockText,liveTick} from './study-stage.mjs';
 import {achieve} from './life-achieve.mjs';
 import {investBrickText} from './life-achieve.mjs';   // V16: "투자 벽돌 n/m"(공부·습관 벽돌과 따로)
+import {engineLife} from './track-model.mjs';   // V24C2: 엔진 입력 = 그 길 투영(수능 금고 = 같은 life 객체)
 import {kstDate} from './life-model.mjs';
 import {universeData} from './universe-view.mjs';
 import {todayEffectStrip} from './study-live.mjs';   // DS5: 오늘 효과 5단계 띠(작게 보기와 같은 함수)
@@ -196,14 +197,14 @@ function door(h,word,sub,onClick){
   return b;
 }
 function towerSub(whole,date,money){
-  try{const ach=achieve({life:whole.life??null,study:whole.study??null,today:date,money}),bricks=ach.weeks.reduce((n,w)=>n+w.bricks,0);return '나의 집 · 벽돌 '+bricks.toLocaleString('en-US')+'장';}
+  try{const ach=achieve({life:engineLife(whole.life??null,date),study:whole.study??null,today:date,money}),bricks=ach.weeks.reduce((n,w)=>n+w.bricks,0);return '나의 집 · 벽돌 '+bricks.toLocaleString('en-US')+'장';}
   catch{return '나의 집';}
 }
 // Q1C: 칭호 칩. 돈 업적 칭호도 오늘·탑과 같게 보이도록 같은 입력(돈 사실 포함)으로 계산한다. 앱이 ctx.achvTitle을 넘길 때만 돈다. 칭호 때문에 상태 화면이 깨지지 않게 실패하면 칸을 비운다.
 function titleRow({el,add},ctx,whole,date,money){
   if(!ctx.achvTitle)return null;
   try{
-    const life=whole.life??null,ach=achieve({life,study:whole.study??null,fin:whole.fin??null,today:date,money}),t=ctx.achvTitle({doc:ctx.document??globalThis.document,ach,life,money,storage:ctx.storage});
+    const life=whole.life??null,ach=achieve({life:engineLife(life,date),study:whole.study??null,fin:whole.fin??null,today:date,money}),t=ctx.achvTitle({doc:ctx.document??globalThis.document,ach,life,money,storage:ctx.storage});
     return t?add(el('div',null,'st-title'),t.node):null;
   }catch{return null;}
 }
@@ -212,7 +213,7 @@ function moneyOf(ctx,date){try{return ctx.money?.(date)??null;}catch{return null
 function investLine({el},ctx,whole,date,money){
   try{
     const invest=ctx.investSummary?.()??null;if(!invest)return null;
-    const t=investBrickText(achieve({life:whole.life??null,study:whole.study??null,fin:whole.fin??null,today:date,money,invest}));
+    const t=investBrickText(achieve({life:engineLife(whole.life??null,date),study:whole.study??null,fin:whole.fin??null,today:date,money,invest}));
     return t?el('p',t,'muted small st-invest-bricks'):null;
   }catch{return null;}
 }
@@ -223,7 +224,7 @@ function investLine({el},ctx,whole,date,money){
 let building3d=null;   // V11A: 한 번 불러온 건물 3D 모듈(3D 호스트)
 function buildingPanel({el,add},doc,whole,date,money){
   let s;
-  try{s=buildingsOf(bricksOf(achieve({life:whole.life??null,study:whole.study??null,fin:whole.fin??null,today:date,money})));}catch{return null;}
+  try{s=buildingsOf(bricksOf(achieve({life:engineLife(whole.life??null,date),study:whole.study??null,fin:whole.fin??null,today:date,money})));}catch{return null;}
   const svgOK=typeof doc.createElementNS==='function';
   const out=add(el('section',null,'panel st-build'),add(el('div',null,'st-build-head'),el('strong','나의 건물'),el('span','수집 '+s.count+' / '+s.total+' · 벽돌 '+s.bricks.toLocaleString('en-US')+'장','muted small st-build-count')));
   out.id='st-build';

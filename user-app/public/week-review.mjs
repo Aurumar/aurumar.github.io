@@ -6,6 +6,7 @@
 import {sheet} from './ui-kit.mjs';
 import {shiftDay,kstDate,recordsDoorState,validateLifeData,MAX_REVIEW_PICK,MAX_REVIEW_NEXT,DIARY_GOOD_CHIPS,DIARY_BAD_CHIPS,weekAwake} from './life-model.mjs';
 import {achieve,hasVisibleText} from './life-achieve.mjs';
+import {engineLife} from './track-model.mjs';   // V24C2: 엔진 입력 = 그 길 투영(수능 금고 = 같은 life 객체)
 import {mondayOf,weekSummary,rateText,planErrorText,unknownOutcome,PLAN_NOTICE_TEXT,maker} from './life-plan.mjs';
 import {weekMinutes,hoursText} from './study-stats.mjs';
 import {habitWindow} from './state-export.mjs';
@@ -59,7 +60,7 @@ function chipTop(diaries,key,list){
 // 한 주의 숫자. life·study = wholeLifeView의 같은 이름 항목, today = 오늘(KST). 오늘 뒤의 공부는 세지 않는다(weekMinutes와 같음).
 export function weekReviewStats({life=null,study=null,monday,today}){
   const sunday=shiftDay(monday,6),dates=Array.from({length:7},(_,i)=>shiftDay(monday,i)),inWeek=d=>d>=monday&&d<=sunday;
-  const ach=achieve({life,study,today}),w=ach.weeks.find(x=>x.monday===monday)??null;
+  const ach=achieve({life:engineLife(life,today),study,today}),w=ach.weeks.find(x=>x.monday===monday)??null;
   // 진행 중인 주(오늘이 월~토)는 월요일~오늘만 센다. 아직 오지 않은 날을 안 한 날로 세지 않는다(FIX50B C4: 습관, FIX51B C1: 계획 실행률). 지난 주·일요일은 7일 그대로.
   const habitEnd=today>=monday&&today<sunday?today:sunday,habitDays=dates.indexOf(habitEnd)+1;
   const plan=weekSummary(life,ach,monday,habitDays);

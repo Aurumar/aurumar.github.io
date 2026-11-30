@@ -132,7 +132,9 @@ function compute(life,study,today,money=null){
   const sessionsOf=date=>(studyDays.get(date)?.sessions??[]).filter(s=>(s.state==='COMPLETED'||s.state==='VERIFIED')&&Number.isInteger(s.confirmedMin)&&s.confirmedMin>=0&&s.confirmedMin<=1440);
   for(const d of studyDays.keys())if(d<first&&sessionsOf(d).some(s=>s.confirmedMin>=10))first=d;
   const firstNo=dayNumber(first),n=dayNumber(today)-firstNo+1,dates=new Array(n);
-  for(let i=0;i<n;i++)dates[i]=shiftDay(first,i);
+  // V24P_PERF: shiftDay(first,i)와 같은 값(첫날 12:00Z + i일)을 날짜 글자를 매번 다시 읽지 않고 만든다. dayAt(k) = first에서 k일 뒤(범위 밖이면 같은 식으로).
+  const firstMs=Date.parse(first+'T12:00:00Z'),dayAt=k=>k>=0&&k<n?dates[k]:new Date(firstMs+k*86400000).toISOString().slice(0,10);
+  for(let i=0;i<n;i++)dates[i]=new Date(firstMs+i*86400000).toISOString().slice(0,10);
   const firstWd=(new Date(first+'T12:00:00Z').getUTCDay()+6)%7,weekOf=i=>Math.floor((i+firstWd)/7);
 
   // 하루별 벽돌·카드 준비
@@ -276,7 +278,7 @@ function compute(life,study,today,money=null){
       const target=Math.max(1,Math.ceil(goalAt(i)/2)),value=p.value2/2;
       list.push({id:'bricks',label:'벽돌 '+target+'장',value,target,unit:'장',done:value>=target,xp,area:'HEAD'});
     }
-    const no=dayNumber(dates[i]);
+    const no=firstNo+i;   // V24P_PERF: = dayNumber(dates[i])(dates[i] = 첫날 + i일)
     if(examDays.some(d=>d-no>=1&&d-no<=EXAM_REVIEW_DAYS))list.push({id:'review',label:'오답 복습 1건',value:p.reviews,target:1,unit:'건',done:p.reviews>=1,xp,area:'HEAD'});
     // V11B L-13: 해 없음 = 할 수 없는 날 → 그날 퀘스트 완료
     else{const h=pickHabit(i);if(h){const done=doneOf(i,h)||excusedOf(i,h);list.push({id:'habit',habitId:h.id,label:h.name,value:done?1:0,target:1,unit:'',done,xp,area:h.area});}}
@@ -303,7 +305,7 @@ function compute(life,study,today,money=null){
     if(workout)quests.push({id:'workout',label:workout.name+' '+workout.target.count+'회',value:0,target:workout.target.count,unit:'회',done:false,doneDate:null,xp:XP.QUEST,area:workout.area});
     quests.push({id:'bricks',label:'벽돌 '+goal*7+'장',value:0,target:goal*7,unit:'장',done:false,doneDate:null,xp:XP.QUEST,area:'HEAD'});
     if(nolate)quests.push({id:'nolate',label:nolate.name+' '+NOLATE_DAYS+'일',value:0,target:NOLATE_DAYS,unit:'일',done:false,doneDate:null,xp:XP.QUEST,area:nolate.area});
-    const w={index:idx+1,monday,current:false,goal,brickTarget:goal*7,days:Array.from({length:7},(_,k)=>({date:shiftDay(monday,k),items:[],perfect:false,gems:0,xp:0,card:false})),
+    const w={index:idx+1,monday,current:false,goal,brickTarget:goal*7,days:Array.from({length:7},(_,k)=>({date:dayAt(mondayIdx+k),items:[],perfect:false,gems:0,xp:0,card:false})),
       bricks:0,pieces:0,value:0,gold:0,gems:0,windows:0,xp:0,perfect:0,subjects:new Map(),bridgeValue2:0,value2:0,quests,cum:new Map(),bonus:{weekly:0,month:0,boss:0,total:0}};
     // FIX49C: 일기 칸은 w.quests·w.bonus와 따로 둔다(주간 완주 업적이 일기로 풀리지 않게). 일기·리뷰 기록이 없으면 칸 자체를 만들지 않는다(기존 결과와 같은 모양).
     if(anyDiary)w.diary={days:0,review:false,weight:0,bonus:0,xp:0,quest:{id:'diary',label:'일기 '+DIARY_QUEST_DAYS+'일',value:0,target:DIARY_QUEST_DAYS,unit:'일',done:false,doneDate:null,xp:DIARY_XP.QUEST,area:'HEART'}};
@@ -469,21 +471,26 @@ function withMoney(base,fin,today){
 }
 // 같은 입력(같은 객체와 같은 날짜)이면 다시 계산하지 않는다. 화면이 기록을 다시 읽으면 객체가 바뀌어 새로 계산한다. 돈 XP는 그 위에 얹으므로 fin을 안 넘기는 화면과 번갈아 불러도 다시 계산하지 않는다.
 // R36: Q1A 돈 사실(money: 지킨 달·사용률, 월간 퀘스트 판정)은 엔진 입력이라 memo 열쇠에 넣고, M1A 돈 XP(fin: 직접 입력한 지출 날)는 그 위에 얹는다.
-let memo=null,moneyMemo=null,investMemo=null;
+// V24P_PERF: 한 번 그릴 때 화면 여러 곳이 서로 다른 입력(돈 사실 있음·없음, 날짜 사본 등)으로 번갈아 부르면 1칸 기억이 계속 밀려나 같은 계산을 되풀이했다
+// → 칸을 MEMO_SLOTS개로(최근 것 앞, 가장 오래된 것부터 버림). 같은 입력이면 같은 객체(계산 결과는 그대로, 규칙 값 변경 0).
+const MEMO_SLOTS=4;
+const recall=(list,hit)=>{const i=list.findIndex(hit);if(i<0)return null;const m=list[i];if(i>0){list.splice(i,1);list.unshift(m);}return m;};
+const keep=(list,m)=>{list.unshift(m);if(list.length>MEMO_SLOTS)list.length=MEMO_SLOTS;return m;};
+const memos=[],moneyMemos=[],investMemos=[];
 // V16 (설계 3-7): invest = investView의 요약 {bricks,months,planned}(금액 없음). 계획이 있을 때만 out.investBricks = {done,of}를 더한다(습관 벽돌처럼 데이터가 있을 때만 필드 추가).
 // 공부 벽돌·습관 벽돌·XP·돈 XP에는 더하지 않는다(매수 XP 0: 매수를 늘릴수록 보상이 커지면 추가 매수 금지 규칙과 반대 방향). memo 열쇠 = 요약 값(매수 뒤 바로 바뀜).
 const investKey=v=>v&&Number.isInteger(v.months)&&v.months>0&&Number.isInteger(v.bricks)?v.bricks+'/'+v.months:null;
 function withInvest(base,key){
   if(!key)return base;
-  if(!(investMemo&&investMemo.base===base&&investMemo.key===key)){const [done,of]=key.split('/').map(Number);investMemo={base,key,result:{...base,investBricks:{done,of}}};}
-  return investMemo.result;
+  const m=recall(investMemos,x=>x.base===base&&x.key===key)??keep(investMemos,{base,key,result:(([done,of])=>({...base,investBricks:{done,of}}))(key.split('/').map(Number))});
+  return m.result;
 }
 export function achieve({life=null,study=null,fin=null,today,money=null,invest=null}){
-  if(!(memo&&memo.life===life&&memo.study===study&&memo.today===today&&memo.money===money))memo={life,study,today,money,result:compute(life,study,today,money)};
+  const m=recall(memos,x=>x.life===life&&x.study===study&&x.today===today&&x.money===money)??keep(memos,{life,study,today,money,result:compute(life,study,today,money)});
   const key=investKey(invest);
-  if(!fin)return withInvest(memo.result,key);
-  if(!(moneyMemo&&moneyMemo.base===memo.result&&moneyMemo.fin===fin))moneyMemo={base:memo.result,fin,result:withMoney(memo.result,fin,today)};
-  return withInvest(moneyMemo.result,key);
+  if(!fin)return withInvest(m.result,key);
+  const mm=recall(moneyMemos,x=>x.base===m.result&&x.fin===fin)??keep(moneyMemos,{base:m.result,fin,result:withMoney(m.result,fin,today)});
+  return withInvest(mm.result,key);
 }
 // FIX50A (HUNT49 C1): 일기 날(04:00 경계, life-model diaryOpenDate)이 엔진의 오늘(00:00 경계)보다 앞이면(00:00~03:59) 그날부터는 아직 쓸 수 있는 일기 날이다.
 // 그 날을 빠진 날로 세지 않은 일기 연속(diary.streak)만 바꾼 결과를 돌려준다. 하루별 값·최고 연속·XP·보상·메인 연속은 그대로다(엔진의 오늘은 바꾸지 않는다).
@@ -499,7 +506,14 @@ export function atDiaryDay(ach,diaryDay){
   return result;
 }
 // 쌓기 전 예상: 오늘 화면의 입력(카드·공부 초안)을 쌓았다고 치고 계산한다. 아무것도 저장하지 않고 입력 객체도 바꾸지 않는다.
+// V24P_PERF: 오늘 화면 한 번 그릴 때 두 곳(renderLifeToday·playView)이 같은 입력으로 부른다 → 같은 기록 객체·같은 날·같은 초안 내용(글자로 비교)이면 앞 결과를 그대로 돌려준다.
+const previewMemos=[];
+const draftKey=v=>v===null||v===undefined?null:JSON.stringify(v);
 export function previewAchieve({life=null,study=null,today,card=null,studyCard=null,money=null}){
+  const ck=draftKey(card),sk=draftKey(studyCard);
+  return (recall(previewMemos,x=>x.life===life&&x.study===study&&x.today===today&&x.money===money&&x.ck===ck&&x.sk===sk)??keep(previewMemos,{life,study,today,money,ck,sk,result:previewCompute({life,study,today,card,studyCard,money})})).result;
+}
+function previewCompute({life,study,today,card,studyCard,money}){
   const l=card?{...(life??{habits:[],subjects:[],exams:null}),days:[{date:today,data:card,heads:[]},...(life?.days??[]).filter(d=>d.date!==today)]}:life;
   const s=studyCard?{days:[{date:today,data:studyCard,heads:[]},...(study?.days??[]).filter(d=>d.date!==today)]}:study;
   return compute(l,s,today,money);

@@ -323,10 +323,30 @@ export const HOUSE_END_ID='e-csat';
 export const GRADE_TEXT=Object.freeze({BASE:'기본 장식',SILVER:'은 장식',GOLD:'금 장식'});
 const ISO_DATE=/^\d{4}-\d{2}-\d{2}$/;
 const mondayOf=date=>shiftDay(date,-((new Date(date+'T12:00:00Z').getUTCDay()+6)%7));
-export function seasonsOf(ach,exams){
-  let list=(exams?.items??[]).filter(x=>x&&typeof x.date==='string'&&ISO_DATE.test(x.date)&&typeof x.name==='string').slice(0,MAX_EXAMS)
+// V24B 길: track = 'XFER'면 시즌 = 편입 보스(id 't-') 일정, 완공 = 편입 필기(t-written, 없으면 가장 늦은 t- 보스). 안 주면(수능 길) 편입 항목(t-·tx-)만 빼고 지금 그대로(편입 항목 0인 일정 = 같은 목록).
+// 이 모듈은 import 목록이 고정이라(B44A-4b) track-model.mjs와 같은 규칙을 여기 짧게 둔다(같음 = 시험 track-model B-T9).
+export const XFER_HOUSE_END_ID='t-written';
+const XFER_EXAM_ID=/^tx?-/,CSAT_ONLY_IDS=Object.freeze(['kor','math','eng','hist','soc','sci']);
+export const towerTrackOf=subjects=>{const shown=(subjects??[]).filter(s=>s&&!s.hidden);return shown.some(s=>String(s.id).startsWith('x-'))&&!shown.some(s=>CSAT_ONLY_IDS.includes(s.id))?'XFER':'CSAT';};
+// V24C2: 엔진 입력 투영 = track-model engineLife 짧은 사본(같음 = 시험 v24c2 E7). 그 길 보스(tx- 뺌) + 다른 길 보스 중 날짜 ≤ 오늘 + 7일(life-achieve EXAM_REVIEW_DAYS). 기억 칸은 track-model과 함께 쓴다.
+const dateOK=v=>typeof v==='string'&&ISO_DATE.test(v)&&Number.isFinite(Date.parse(v+'T12:00:00Z'))&&new Date(v+'T12:00:00Z').toISOString().slice(0,10)===v;
+export function towerEngineLife(life,today){
+  if(!life||typeof life!=='object')return life??null;
+  const memo=globalThis[Symbol.for('lifebrick.engineLife.v1')]??=new WeakMap();
+  let m=memo.get(life);if(!m){let track='CSAT';try{track=towerTrackOf(lifeDefs(life).subjects);}catch{}memo.set(life,m={track,days:new Map()});}
+  if(m.days.has(today))return m.days.get(today);
+  const data=lifeDefs(life).exams,items=data?.items??[],lim=dateOK(today)?shiftDay(today,7):null;
+  const keep=data?items.filter(x=>{const id=typeof x?.id==='string'?x.id:'';return !id.startsWith('tx-')&&((m.track==='XFER')===XFER_EXAM_ID.test(id)||lim!==null&&typeof x.date==='string'&&x.date<=lim);}):items;
+  const r=!data||keep.length===items.length?life:{...life,exams:{...(life.exams??{}),data:{...data,items:keep}}};
+  if(m.days.size>=16)m.days.delete(m.days.keys().next().value);
+  m.days.set(today,r);return r;
+}
+export function seasonsOf(ach,exams,track=null){
+  const xfer=track==='XFER';
+  let list=(exams?.items??[]).filter(x=>xfer?String(x?.id??'').startsWith('t-'):!XFER_EXAM_ID.test(String(x?.id??'')));
+  list=list.filter(x=>x&&typeof x.date==='string'&&ISO_DATE.test(x.date)&&typeof x.name==='string').slice(0,MAX_EXAMS)
     .sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:a.id<b.id?-1:1);
-  const end=list.findIndex(x=>x.id===HOUSE_END_ID);if(end>=0)list=list.slice(0,end+1);
+  const endId=xfer?(list.some(x=>x.id===XFER_HOUSE_END_ID)?XFER_HOUSE_END_ID:list.at(-1)?.id):HOUSE_END_ID,end=list.findIndex(x=>x.id===endId);if(end>=0)list=list.slice(0,end+1);
   if(!ach?.weeks?.length||!list.length)return [];
   const weeks=ach.weeks,thisMonday=ach.currentWeek.monday,out=[];
   let from=weeks[0].monday;
@@ -401,9 +421,10 @@ function badgeList(h,badges){
 export function createTowerState(){return {scrollTop:0};}
 export function renderTower(root,ctx,st){
   const doc=ctx.document??globalThis.document,h=maker(doc),{el,add}=h;
-  const whole=ctx.getWhole(),today=kstDate(ctx.now()),money=ctx.money?.(today)??null,engine=achieve({life:whole.life??null,study:whole.study??null,fin:whole.fin??null,today,money});
+  const whole=ctx.getWhole(),today=kstDate(ctx.now()),money=ctx.money?.(today)??null,engine=achieve({life:towerEngineLife(whole.life??null,today),study:whole.study??null,fin:whole.fin??null,today,money});
   const ach=atDiaryDay(engine,diaryOpenDate(ctx.now())),week=ach.currentWeek;   // FIX50A (HUNT49 C1): 00:00~03:59에는 어제 일기 날이 아직 열려 있어 일기 연속을 끊지 않는다
-  const seasons=ach.hasRecords?seasonsOf(ach,lifeDefs(whole.life??null).exams):[],line=houseLine(ach,seasons);
+  const xfer=towerTrackOf(lifeDefs(whole.life??null).subjects)==='XFER';   // V24B: 편입 길이면 시즌 = 편입 보스 일정(수능 길은 아래 줄 그대로)
+  const seasons=ach.hasRecords?xfer?seasonsOf(ach,lifeDefs(whole.life??null).exams,'XFER'):seasonsOf(ach,lifeDefs(whole.life??null).exams):[],line=houseLine(ach,seasons);
   const title=ctx.achvTitle?.({doc,ach,life:whole.life??null,money,storage:ctx.storage});   // Q1C: 칭호 칩과 3D 깃발 색(앱이 넘긴다, 표시만)
   const out=add(el('section',null,'panel life-tower-panel'),add(el('div',null,'tower-head'),el('span','탑','eyebrow'),el('h2','나의 집','panel-title'),title?.node));out.id='life-tower';
   add(out,add(el('div',null,'tower-stats'),

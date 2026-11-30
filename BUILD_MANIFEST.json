@@ -300,8 +300,8 @@
     },
     {
       "path": "user-app/whole-life-model.mjs",
-      "sourceSha256": "89d20ca864f3596b17c22582057645a57bae63a04f71f675e9ec49fc279d0e59",
-      "outputSha256": "46e4e0f0fda14f250fe370b1fbd198ce24254cada91e0eafe6ce7581fa1a6184",
+      "sourceSha256": "f2e4c831cfc9a812f43c26f47289e81c9f19b69dbf6004b3d863da96ee2dbd5b",
+      "outputSha256": "50840fa7992274adc95ce1092cad57c7980867fd4dfea94462e05f3380e55a02",
       "dependencies": [
         "multi-device/portable/errors.mjs",
         "core/package/src/codec.mjs",
@@ -316,7 +316,8 @@
         "user-app/public/loan-model.mjs",
         "user-app/public/asset-model.mjs",
         "user-app/public/year-grid-model.mjs",
-        "user-app/public/fixed-model.mjs"
+        "user-app/public/fixed-model.mjs",
+        "user-app/public/uni-board.mjs"
       ],
       "transforms": [
         "PURE_REQUIRE_VALUE_IMPORT"
@@ -324,8 +325,8 @@
     },
     {
       "path": "user-app/whole-life-projection.mjs",
-      "sourceSha256": "d497b506563236b7710a7608789eed829613b46dc983d8c2d144967c9ca079e0",
-      "outputSha256": "522719f781650935cc6e42d83fb9e1287bc445a29fa69d1e23c07644a1417806",
+      "sourceSha256": "9d4d3d8c64d43930a1d6b96412bd8c70e694cd7a78ce3a80629ff366eca00628",
+      "outputSha256": "2ca447ce7d8d3c9c04ff1950a3a783058b82f2928ff0bf69400d5d2f28623108",
       "dependencies": [
         "multi-device/portable/errors.mjs",
         "core/package/parent/v2_phase2/source/canonical.mjs",
@@ -343,6 +344,7 @@
         "user-app/public/asset-model.mjs",
         "user-app/public/year-grid-model.mjs",
         "user-app/public/fixed-model.mjs",
+        "user-app/public/uni-board.mjs",
         "user-app/fin-projection.mjs",
         "user-app/whole-life-model.mjs",
         "user-app/measurement.mjs",
@@ -378,8 +380,8 @@
     },
     {
       "path": "user-app/public/app.mjs",
-      "sourceSha256": "c08d092e58f358cf6d5a66b83bd8c7f7cfdea4620071ae48f6d2a79506ee3f45",
-      "outputSha256": "c08d092e58f358cf6d5a66b83bd8c7f7cfdea4620071ae48f6d2a79506ee3f45",
+      "sourceSha256": "764009a2b441b895d2ba2da60e21b3ce942405e37a461169f83c8fdf12a6618b",
+      "outputSha256": "764009a2b441b895d2ba2da60e21b3ce942405e37a461169f83c8fdf12a6618b",
       "dependencies": [
         "user-app/public/fin-ledger.mjs",
         "user-app/public/fin-plan.mjs",
@@ -410,6 +412,7 @@
         "user-app/public/native-bridge.mjs",
         "user-app/public/life-model.mjs",
         "user-app/public/widget-summary.mjs",
+        "user-app/public/widget-hero.mjs",
         "user-app/public/life-ui.mjs",
         "user-app/public/fin-tx-export.mjs",
         "user-app/public/state-export.mjs",
@@ -434,6 +437,7 @@
         "user-app/public/achv-celebrate.mjs",
         "user-app/public/play-quest.mjs",
         "user-app/public/play-hero.mjs",
+        "user-app/public/track-ui.mjs",
         "user-app/public/invest-ui.mjs",
         "user-app/public/loan-model.mjs",
         "user-app/public/loan-ui.mjs",
@@ -579,8 +583,8 @@
     },
     {
       "path": "user-app/public/year-grid-model.mjs",
-      "sourceSha256": "e66b530b8a6a1c2ebe07e5e25fe04da8d5adcd35544b414449f904ab68c66423",
-      "outputSha256": "e66b530b8a6a1c2ebe07e5e25fe04da8d5adcd35544b414449f904ab68c66423",
+      "sourceSha256": "1ebb667d2d63f4d162571ba951a6f0e515e9a81ce8a848599a522a2bb882cf0d",
+      "outputSha256": "1ebb667d2d63f4d162571ba951a6f0e515e9a81ce8a848599a522a2bb882cf0d",
       "dependencies": [],
       "transforms": []
     },
@@ -589,6 +593,17 @@
       "sourceSha256": "8473aa14c4d1781c3748849891f8e5ba6db2798553782db77909c3ea12e267c2",
       "outputSha256": "8473aa14c4d1781c3748849891f8e5ba6db2798553782db77909c3ea12e267c2",
       "dependencies": [],
+      "transforms": []
+    },
+    {
+      "path": "user-app/public/uni-board.mjs",
+      "sourceSha256": "bb3862de6f398bba9d09ebcd166d8df69de9b53b619f09f78ab7dea73e6b72f8",
+      "outputSha256": "bb3862de6f398bba9d09ebcd166d8df69de9b53b619f09f78ab7dea73e6b72f8",
+      "dependencies": [
+        "user-app/public/xfer-schools.mjs",
+        "user-app/public/study-range-model.mjs",
+        "user-app/public/track-model.mjs"
+      ],
       "transforms": []
     },
     {
@@ -602,8 +617,8 @@
     },
     {
       "path": "user-app/public/life-plan.mjs",
-      "sourceSha256": "4bb022789b997dd5d45e18ab2126f7a4be92b89e6d2a2bcda7681f7e8762e3b7",
-      "outputSha256": "4bb022789b997dd5d45e18ab2126f7a4be92b89e6d2a2bcda7681f7e8762e3b7",
+      "sourceSha256": "c309897a45f112ea7b3ec7b5e514744633f7d25e7df6fea676a7e3012e1f5b32",
+      "outputSha256": "c309897a45f112ea7b3ec7b5e514744633f7d25e7df6fea676a7e3012e1f5b32",
       "dependencies": [
         "user-app/public/life-achieve.mjs",
         "user-app/public/life-rebase.mjs",
@@ -754,8 +769,8 @@
     },
     {
       "path": "user-app/public/study-ui.mjs",
-      "sourceSha256": "8ce6eec6eb99fe68cc95c11e98d50436b12a7d379003d90f6fa3493fb99d38dd",
-      "outputSha256": "8ce6eec6eb99fe68cc95c11e98d50436b12a7d379003d90f6fa3493fb99d38dd",
+      "sourceSha256": "e101d27eb68200aef761e48106dc911059103fcbae5af95fcbd8a739992cd758",
+      "outputSha256": "e101d27eb68200aef761e48106dc911059103fcbae5af95fcbd8a739992cd758",
       "dependencies": [
         "user-app/public/study-flow.mjs",
         "user-app/public/study-projection.mjs",
@@ -822,12 +837,13 @@
     },
     {
       "path": "user-app/public/week-review.mjs",
-      "sourceSha256": "c50ef3b41e287ba17f1292ae6e18e05489fb4d6b95602a74ca4eb6269d1706da",
-      "outputSha256": "c50ef3b41e287ba17f1292ae6e18e05489fb4d6b95602a74ca4eb6269d1706da",
+      "sourceSha256": "16cd2b8ef2064b35c9ce4cffb54dd8e05fa078d390c54fa7f720076914e98720",
+      "outputSha256": "16cd2b8ef2064b35c9ce4cffb54dd8e05fa078d390c54fa7f720076914e98720",
       "dependencies": [
         "user-app/public/ui-kit.mjs",
         "user-app/public/life-model.mjs",
         "user-app/public/life-achieve.mjs",
+        "user-app/public/track-model.mjs",
         "user-app/public/life-plan.mjs",
         "user-app/public/study-stats.mjs",
         "user-app/public/state-export.mjs",
@@ -839,8 +855,8 @@
     },
     {
       "path": "user-app/public/life-tower.mjs",
-      "sourceSha256": "ad2e313b4e0af050c37c39de56e76d6577739d89200680c27e53ba332683ed54",
-      "outputSha256": "ad2e313b4e0af050c37c39de56e76d6577739d89200680c27e53ba332683ed54",
+      "sourceSha256": "9f62eb3a42f88734b9c52487cead44019d157ee75c071fa66033234e06edf314",
+      "outputSha256": "9f62eb3a42f88734b9c52487cead44019d157ee75c071fa66033234e06edf314",
       "dependencies": [
         "user-app/public/life-achieve.mjs",
         "user-app/public/life-model.mjs",
@@ -871,11 +887,12 @@
     },
     {
       "path": "user-app/public/status-view.mjs",
-      "sourceSha256": "7a78c041233f313f89a6a92ec1ce418c890ad16212b2cdddca3771fc1443a060",
-      "outputSha256": "7a78c041233f313f89a6a92ec1ce418c890ad16212b2cdddca3771fc1443a060",
+      "sourceSha256": "19c8799a23f216c51337f9ad496a3067dfcdc36e8c039547c70cfa80478cd0fd",
+      "outputSha256": "19c8799a23f216c51337f9ad496a3067dfcdc36e8c039547c70cfa80478cd0fd",
       "dependencies": [
         "user-app/public/study-stage.mjs",
         "user-app/public/life-achieve.mjs",
+        "user-app/public/track-model.mjs",
         "user-app/public/life-model.mjs",
         "user-app/public/universe-view.mjs",
         "user-app/public/study-live.mjs",
@@ -887,15 +904,15 @@
     },
     {
       "path": "user-app/public/native-bridge.mjs",
-      "sourceSha256": "54a6f0eea5f3ea7e61969664c2f55fec97b808f7b52f3d191ee4d6a3eb14abb3",
-      "outputSha256": "54a6f0eea5f3ea7e61969664c2f55fec97b808f7b52f3d191ee4d6a3eb14abb3",
+      "sourceSha256": "27e70b934837d8070a694cb4ed0244d34341da3e16a08c9946eec24c7cbdc193",
+      "outputSha256": "27e70b934837d8070a694cb4ed0244d34341da3e16a08c9946eec24c7cbdc193",
       "dependencies": [],
       "transforms": []
     },
     {
       "path": "user-app/public/widget-summary.mjs",
-      "sourceSha256": "c79c8178d6f99620c8cdedba44e453f34ca032f6e8b19ec0baa16d0160bb9f34",
-      "outputSha256": "c79c8178d6f99620c8cdedba44e453f34ca032f6e8b19ec0baa16d0160bb9f34",
+      "sourceSha256": "d1e1173a9a658fde4ce237bb8ee5d68f77995c85ab5074b92920aadafdf1e899",
+      "outputSha256": "d1e1173a9a658fde4ce237bb8ee5d68f77995c85ab5074b92920aadafdf1e899",
       "dependencies": [
         "user-app/public/life-achieve.mjs",
         "user-app/public/plan-today.mjs"
@@ -903,20 +920,34 @@
       "transforms": []
     },
     {
+      "path": "user-app/public/widget-hero.mjs",
+      "sourceSha256": "2be0c26d986ee0787e24d757472fe9e3143b1f263846e38dc8757dcf08fed516",
+      "outputSha256": "2be0c26d986ee0787e24d757472fe9e3143b1f263846e38dc8757dcf08fed516",
+      "dependencies": [
+        "user-app/public/life-achieve.mjs",
+        "user-app/public/track-model.mjs",
+        "user-app/public/study-stage.mjs",
+        "user-app/public/play-hero.mjs",
+        "user-app/public/life-model.mjs",
+        "user-app/public/life-plan.mjs"
+      ],
+      "transforms": []
+    },
+    {
       "path": "user-app/public/life-ui.mjs",
-      "sourceSha256": "f7556795ee23bb5e512ec54e16a1a0f204aaf2c459027f4fd5e8148b0a2bbcf4",
-      "outputSha256": "f7556795ee23bb5e512ec54e16a1a0f204aaf2c459027f4fd5e8148b0a2bbcf4",
+      "sourceSha256": "4600a21d81441736e5f578bd88e9abf00278f38435ca0db90d6d0c381f859087",
+      "outputSha256": "4600a21d81441736e5f578bd88e9abf00278f38435ca0db90d6d0c381f859087",
       "dependencies": [
         "user-app/public/ui-kit.mjs",
         "user-app/public/life-flow.mjs",
         "user-app/public/life-achieve.mjs",
+        "user-app/public/life-plan.mjs",
         "user-app/public/life-quest.mjs",
         "user-app/public/study-stage.mjs",
         "user-app/public/study-rebase.mjs",
         "user-app/public/life-rebase.mjs",
         "user-app/public/study-live.mjs",
         "user-app/public/study-room.mjs",
-        "user-app/public/life-plan.mjs",
         "user-app/public/diary-ui.mjs",
         "user-app/public/fin-ledger.mjs",
         "user-app/public/life-model.mjs",
@@ -938,11 +969,12 @@
     },
     {
       "path": "user-app/public/state-export.mjs",
-      "sourceSha256": "37e58a48855a1d9c8ef4c88346c8b528d6e698b034f1e854b3e8976d60a0d38a",
-      "outputSha256": "37e58a48855a1d9c8ef4c88346c8b528d6e698b034f1e854b3e8976d60a0d38a",
+      "sourceSha256": "f70968af1f59f154877b49bda7b5036626018314df7ac2f056d8ce6cb51f8fed",
+      "outputSha256": "f70968af1f59f154877b49bda7b5036626018314df7ac2f056d8ce6cb51f8fed",
       "dependencies": [
         "user-app/public/life-model.mjs",
         "user-app/public/life-achieve.mjs",
+        "user-app/public/track-model.mjs",
         "user-app/public/plan-today.mjs",
         "user-app/public/life-plan.mjs",
         "user-app/public/life-money-facts.mjs",
@@ -969,11 +1001,12 @@
     },
     {
       "path": "user-app/public/study-suggest.mjs",
-      "sourceSha256": "985e644aff869e76479f1394f7ab5b015e4cdf4ed7bc7bf87da4561d96f507e4",
-      "outputSha256": "985e644aff869e76479f1394f7ab5b015e4cdf4ed7bc7bf87da4561d96f507e4",
+      "sourceSha256": "6bda4e520534299ab046b758e6764105798edf7d6a808f79785aceda55f35eba",
+      "outputSha256": "6bda4e520534299ab046b758e6764105798edf7d6a808f79785aceda55f35eba",
       "dependencies": [
         "user-app/public/life-model.mjs",
         "user-app/public/life-achieve.mjs",
+        "user-app/public/track-model.mjs",
         "user-app/public/life-plan.mjs",
         "user-app/public/study-projection.mjs",
         "user-app/public/ai-gate.mjs"
@@ -1013,13 +1046,14 @@
     },
     {
       "path": "user-app/public/pc-toast.mjs",
-      "sourceSha256": "9885cf1a60aaab00680274de4c0dc7e38d84385bf9707279d5b7a3e77c95d4af",
-      "outputSha256": "9885cf1a60aaab00680274de4c0dc7e38d84385bf9707279d5b7a3e77c95d4af",
+      "sourceSha256": "46dc27ff3826ea288c7c4c22261faed4c4dc7fa40fdf681f1de520ba8e5a729b",
+      "outputSha256": "46dc27ff3826ea288c7c4c22261faed4c4dc7fa40fdf681f1de520ba8e5a729b",
       "dependencies": [
         "user-app/public/fin-recurring.mjs",
         "user-app/public/fin-ledger.mjs",
         "user-app/public/fin-plan.mjs",
         "user-app/public/life-model.mjs",
+        "user-app/public/track-model.mjs",
         "user-app/public/life-achieve.mjs",
         "user-app/public/buildings.mjs"
       ],
@@ -1050,8 +1084,8 @@
     },
     {
       "path": "user-app/public/plan-today.mjs",
-      "sourceSha256": "2e44f561e6bd08029b753a44e9143a2a9df7901c1b596661914073232b3b3086",
-      "outputSha256": "2e44f561e6bd08029b753a44e9143a2a9df7901c1b596661914073232b3b3086",
+      "sourceSha256": "407fb0a6addc83946e853502ebdd6be0d25d21d50b618e6e19dd5f9482710b76",
+      "outputSha256": "407fb0a6addc83946e853502ebdd6be0d25d21d50b618e6e19dd5f9482710b76",
       "dependencies": [
         "user-app/public/life-model.mjs",
         "user-app/public/life-achieve.mjs",
@@ -1062,8 +1096,8 @@
     },
     {
       "path": "user-app/public/plan-week.mjs",
-      "sourceSha256": "19e86f91faee60e838e4851c68117bb388e7ce32f5c2512ba715db40b5634452",
-      "outputSha256": "19e86f91faee60e838e4851c68117bb388e7ce32f5c2512ba715db40b5634452",
+      "sourceSha256": "9a4715fd477dd60a4629f226b75805622a8ac50596299a5810cff42614167ddd",
+      "outputSha256": "9a4715fd477dd60a4629f226b75805622a8ac50596299a5810cff42614167ddd",
       "dependencies": [
         "user-app/public/life-model.mjs",
         "user-app/public/life-achieve.mjs",
@@ -1085,8 +1119,8 @@
     },
     {
       "path": "user-app/public/play-today.mjs",
-      "sourceSha256": "09e7ecb4058b64f30b76d22ab90e49d3b00ae9e99f050a80c39f55e53331bcba",
-      "outputSha256": "09e7ecb4058b64f30b76d22ab90e49d3b00ae9e99f050a80c39f55e53331bcba",
+      "sourceSha256": "490a436721e3c8b13e82a7ddbd67a168f7d8a247bcfeec05a6f0c1a497d5615c",
+      "outputSha256": "490a436721e3c8b13e82a7ddbd67a168f7d8a247bcfeec05a6f0c1a497d5615c",
       "dependencies": [],
       "transforms": []
     },
@@ -1125,10 +1159,11 @@
     },
     {
       "path": "user-app/public/achv-celebrate.mjs",
-      "sourceSha256": "f6bd667148272e3dd4ab26c01fccdd147de7229907856418cf50ac63c7539086",
-      "outputSha256": "f6bd667148272e3dd4ab26c01fccdd147de7229907856418cf50ac63c7539086",
+      "sourceSha256": "3e56d1f5cce5562afcebace72ab5d9509c05a460931c54ed116abd6cbceea7a8",
+      "outputSha256": "3e56d1f5cce5562afcebace72ab5d9509c05a460931c54ed116abd6cbceea7a8",
       "dependencies": [
         "user-app/public/life-achieve.mjs",
+        "user-app/public/track-model.mjs",
         "user-app/public/life-achv.mjs",
         "user-app/public/life-model.mjs",
         "user-app/public/study-stage.mjs",
@@ -1162,6 +1197,20 @@
         "user-app/public/life-model.mjs",
         "user-app/public/life-plan.mjs",
         "user-app/public/year-grid-model.mjs"
+      ],
+      "transforms": []
+    },
+    {
+      "path": "user-app/public/track-ui.mjs",
+      "sourceSha256": "25034bf947c493d076a58bb90ed19e4e5437a83e24f72645f9207d69538ba439",
+      "outputSha256": "25034bf947c493d076a58bb90ed19e4e5437a83e24f72645f9207d69538ba439",
+      "dependencies": [
+        "user-app/public/track-model.mjs",
+        "user-app/public/life-model.mjs",
+        "user-app/public/life-flow.mjs",
+        "user-app/public/year-grid-model.mjs",
+        "user-app/public/uni-board.mjs",
+        "user-app/public/xfer-schools.mjs"
       ],
       "transforms": []
     },
@@ -1334,9 +1383,27 @@
       "transforms": []
     },
     {
+      "path": "user-app/public/xfer-schools.mjs",
+      "sourceSha256": "0ac38975b00bfda9b67d622598a2b1e1b300be57ae1c3c983de03c6f49d06e07",
+      "outputSha256": "0ac38975b00bfda9b67d622598a2b1e1b300be57ae1c3c983de03c6f49d06e07",
+      "dependencies": [],
+      "transforms": []
+    },
+    {
+      "path": "user-app/public/track-model.mjs",
+      "sourceSha256": "c4a9e638d7c2fdc50d4dc694c2089c997ffaf80f050de5c0e35826a978f76465",
+      "outputSha256": "c4a9e638d7c2fdc50d4dc694c2089c997ffaf80f050de5c0e35826a978f76465",
+      "dependencies": [
+        "user-app/public/life-model.mjs",
+        "user-app/public/life-achieve.mjs",
+        "user-app/public/year-grid-model.mjs"
+      ],
+      "transforms": []
+    },
+    {
       "path": "user-app/public/life-achieve.mjs",
-      "sourceSha256": "3e05234aa2d59f033134b0b020ea904782afc4f4912e427243f7772287513049",
-      "outputSha256": "3e05234aa2d59f033134b0b020ea904782afc4f4912e427243f7772287513049",
+      "sourceSha256": "4859521fe08ad705f64e5fbb33e1a5de48085f4ea97e466fce88c67390abe6d0",
+      "outputSha256": "4859521fe08ad705f64e5fbb33e1a5de48085f4ea97e466fce88c67390abe6d0",
       "dependencies": [
         "user-app/public/life-model.mjs"
       ],
@@ -1490,10 +1557,11 @@
     },
     {
       "path": "user-app/public/life-achv.mjs",
-      "sourceSha256": "9a63e78198ac799043f7069a2890c11f307f0f326aa3696dfb8c2c98b1d25a37",
-      "outputSha256": "9a63e78198ac799043f7069a2890c11f307f0f326aa3696dfb8c2c98b1d25a37",
+      "sourceSha256": "52893ec1432bf5ac33896fd08fc0d2a83fcac6f2bcb2acb7d6059745c7d490eb",
+      "outputSha256": "52893ec1432bf5ac33896fd08fc0d2a83fcac6f2bcb2acb7d6059745c7d490eb",
       "dependencies": [
-        "user-app/public/life-model.mjs"
+        "user-app/public/life-model.mjs",
+        "user-app/public/track-model.mjs"
       ],
       "transforms": []
     },
@@ -1840,8 +1908,8 @@
     {
       "path": "styles.css",
       "sourcePath": "user-app/public/styles.css",
-      "sourceSha256": "40a4fa287021281f64aad8ac5173873a80831b6e163bb44b790606c6c8b2086c",
-      "outputSha256": "40a4fa287021281f64aad8ac5173873a80831b6e163bb44b790606c6c8b2086c"
+      "sourceSha256": "9b33319b258a7d3660e98d53ee34fa6bd3c1c523cda5c03576f5eff7f34bbefb",
+      "outputSha256": "9b33319b258a7d3660e98d53ee34fa6bd3c1c523cda5c03576f5eff7f34bbefb"
     },
     {
       "path": "public-config.json",

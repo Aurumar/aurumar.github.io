@@ -6,6 +6,7 @@ import {chip,toggle,sheet,xpBar,ring} from './ui-kit.mjs';
 import {LifeFlow,createLifePorts,saveDefinitions,DEFS_SEALED_TEXT,collectRows,stackDay,STACK_DONE} from './life-flow.mjs';
 import {achieve,atDiaryDay,previewAchieve,habitXpToday,multText,habitBoard,XP} from './life-achieve.mjs';
 import {streakMult10,STREAK_MAX_MULT10} from './life-achieve.mjs';   // V22B: HUD 연속 배수 · "다음 배수까지 n일"(엔진 배수 함수 그대로)
+import {planEngineLife as engineLife} from './life-plan.mjs';   // V24C2: 엔진 입력 = 그 길 투영(수능 금고 = 같은 life 객체, life-plan 짧은 사본 · 기억 칸 하나)
 import {todayQuestLine} from './life-quest.mjs';
 import {timerElapsedMin,timerRecordMin,liveTick,cardMinutes,countedMinutes} from './study-stage.mjs';
 import {DAILY_CHARS,dailyCharOf,dailyLineText,todayMinutes as studyTodayMinutes,lifetimeMinutes,stageOf,AVATAR_ART_READY,hmText as stageHm} from './study-stage.mjs';   // V6F: 오늘 탭의 오늘의 캐릭터
@@ -213,8 +214,47 @@ export function scheduleAutoStack(ctx,st,run,key=autoStackKey(ctx,st)){
   if(ctx.autoStack&&st.autoTimer&&key!==null&&st.autoKey===key){st.autoRun=run;return;}   // FIX70 (O1): 입력이 그대로면 기다림 그대로
   clearAutoStack(st);if(!ctx.autoStack)return;
   st.autoKey=key;st.autoRun=run;
-  const id=globalThis.setTimeout(()=>{st.autoTimer=null;st.autoKey=undefined;if(ctx.locked?.())return;void (async()=>{try{if(await ctx.draftMode?.()){st.autoHeld=true;await ctx.rerender?.();return;}}catch{return;}st.autoHeld=false;(st.autoRun??run)();})();},memoryQuick(ctx,st)?memoryMs(ctx,st):AUTO_STACK_MS);
+  const fire=()=>{st.autoTimer=null;st.autoKey=undefined;if(ctx.locked?.())return;
+    const wait=typingWait(ctx,st);if(wait>0){st.autoKey=key;const again=globalThis.setTimeout(fire,wait);again?.unref?.();st.autoTimer=again;return;}   // V24E: 입력 중이면 멈출 때까지 미룸(같은 key·같은 동작)
+    void (async()=>{try{if(await ctx.draftMode?.()){st.autoHeld=true;await ctx.rerender?.();return;}}catch{return;}st.autoHeld=false;typingKeep(ctx,st);(st.autoRun??run)();})();};
+  const id=globalThis.setTimeout(fire,memoryQuick(ctx,st)?memoryMs(ctx,st):AUTO_STACK_MS);
   id?.unref?.();st.autoTimer=id;
+}
+// V24E_FIRST_SCREEN (V24P 보고 7절, 통제탑 2026-11-30 05:00): 3초 쌓기가 일기·공부 칸에 글을 치는 동안 돌면 오늘 화면 전체를 다시 그려 초점이 BODY로 빠졌다.
+// 앱이 넘긴 typingLeft()(입력칸에 초점이 있고 마지막 입력이 TYPING_HOLD_MS 안이면 남은 ms, 아니면 0)가 0보다 크면 자동 쌓기를 그만큼 미룬다(입력이 멈추면 그때 쌓음).
+// 미룬 뒤 쌓을 때는 typingKeep()으로 그 칸(자리·커서·친 글자)을 적어 두고 앱이 다시 그린 뒤 되돌린다. 닫기(LB_CLOSE_SAVE·저장 후 종료)·[지금 쌓기]는 이 기다림을 거치지 않는다(지금처럼 바로).
+export const TYPING_HOLD_MS=3000;
+const typingWait=(ctx,st)=>{try{const f=ctx?.typingLeft??st?.typingLeft,v=typeof f==='function'?f():0;return Number.isFinite(v)&&v>0?Math.min(Math.ceil(v),TYPING_HOLD_MS):0;}catch{return 0;}};
+const typingKeep=(ctx,st)=>{try{(ctx?.typingKeep??st?.typingKeep)?.();}catch{/* 되돌리기만 빠진다 */}};
+const TYPING_FIELD='textarea,input:not([type=checkbox]):not([type=radio]):not([type=button]):not([type=submit]):not([type=range]):not([type=file]):not([type=color]):not([type=hidden])';
+export const typingField=n=>Boolean(n&&n.nodeType===1&&typeof n.matches==='function'&&n.matches(TYPING_FIELD));
+// last = {n:마지막 입력 칸, at:그때 ms}. 초점이 그 칸에 그대로 있고 TYPING_HOLD_MS가 안 지났으면 남은 ms.
+export function typingLeftMs(active,last,nowMs){
+  if(!typingField(active)||!last||last.n!==active||!Number.isFinite(last.at)||!Number.isFinite(nowMs))return 0;
+  const d=nowMs-last.at;return d>=0&&d<TYPING_HOLD_MS?TYPING_HOLD_MS-d:0;
+}
+// 다시 그리기 전 초점 칸 적기: root 안에서 자식 순번 길 + 모양(태그·종류·이름표) + 값·커서. dirty = 이 칸에 사용자가 친 글자가 있음(마지막 입력 칸).
+const pathOf=(root,n)=>{const p=[];for(let x=n;x&&x!==root;x=x.parentElement){const par=x.parentElement;if(!par)return null;p.unshift([...par.children].indexOf(x));}return p;};
+const shapeOf=n=>[n.tagName,n.type??'',n.getAttribute?.('aria-label')??'',n.getAttribute?.('placeholder')??'',n.name??'',n.dataset?.editKey??''].join('|');
+export function typingSnap(root,active,{dirty=false}={}){
+  if(!root||!typingField(active)||!root.contains?.(active))return null;
+  const path=pathOf(root,active);if(!path)return null;
+  let s=null,e=null;try{s=active.selectionStart;e=active.selectionEnd;}catch{/* 선택이 없는 칸 */}
+  return {path,shape:shapeOf(active),value:String(active.value??''),s,e,dirty:Boolean(dirty)};
+}
+// 다시 그린 뒤: 초점이 빠졌으면(BODY·없음·떨어진 칸) 같은 자리·같은 모양 칸(없으면 같은 모양 칸이 하나뿐일 때 그 칸)에 초점·커서를 되돌린다.
+// 친 글자(dirty)가 새 칸 값과 다르면 친 글자를 넣고, 그 칸이 'change'로 저장하는 칸이면 초점을 떠날 때 원래처럼 'change'를 한 번 보낸다(사용자가 친 그대로 = 같은 쓰기 길).
+export function typingBack(root,active,snap,doc=null){
+  if(!root||!snap)return null;
+  if(active&&active.isConnected!==false&&active!==doc?.body&&active.nodeType===1)return null;
+  let n=root;for(const i of snap.path){n=n?.children?.[i]??null;if(!n)break;}
+  if(!n||!typingField(n)||shapeOf(n)!==snap.shape){const all=[...(root.querySelectorAll?.(TYPING_FIELD)??[])].filter(x=>shapeOf(x)===snap.shape);n=all.length===1?all[0]:null;}
+  if(!n)return null;
+  const was=String(n.value??'');
+  if(snap.dirty&&was!==snap.value){n.value=snap.value;let sent=false;n.addEventListener?.('change',()=>{sent=true;},{once:true});n.addEventListener?.('blur',()=>{if(!sent&&String(n.value??'')!==was)n.dispatchEvent?.(new (globalThis.Event)('change',{bubbles:true}));},{once:true});}   // 브라우저가 이미 'change'를 보냈으면(그 뒤에 더 친 경우) 한 번 더 보내지 않는다
+  try{n.focus({preventScroll:true});}catch{/* 초점을 받을 수 없는 칸 */}
+  try{if(Number.isFinite(snap.s))n.setSelectionRange(snap.s,Number.isFinite(snap.e)?snap.e:snap.s);}catch{/* 선택이 없는 칸 */}
+  return n;
 }
 // 쌓지 않은 하루 카드 수(오늘 카드 초안 + 오늘 공부 초안 + 어제 이전 초안 날짜). 화면 어디서나 보이는 줄이 쓴다.
 // OPS1A: 어제 이전 초안 날짜는 화면 안내(st.pending, 최근 3일)가 아니라 전부(st.pendingAll)를 센다(성취표로 지난 날 칸을 고친 초안 포함).
@@ -342,7 +382,7 @@ const dayPlanCard=(ctx,args)=>ctx.todayPlan?.(args())??null;
 export function renderLifeToday(root,ctx,st){
   const doc=ctx.document??globalThis.document,h=maker(doc),{el,add,button,hint,input}=h;
   const whole=ctx.getWhole(),life=whole.life??{habits:[],days:[],subjects:[],exams:null};
-  const defs=lifeDefs(life),fs=st.flowState,date=st.today,card=fs.status==='LOCAL_DRAFT'?overlayDay(stackedDay(ctx,date),fs):fs.card,box=st.ports?.box??null,T=box?.TEXT;   // FIX71: 초안은 쌓인 카드 위에 칸 단위로
+  const defs=trackDefsOf(st,lifeDefs(life)),fs=st.flowState,date=st.today,card=fs.status==='LOCAL_DRAFT'?overlayDay(stackedDay(ctx,date),fs):fs.card,box=st.ports?.box??null,T=box?.TEXT;   // FIX71: 초안은 쌓인 카드 위에 칸 단위로
   const act=fn=>()=>void ctx.perform(async()=>{st.message=null;st.error=false;try{await fn();}catch(e){st.message=box?.ERROR_TEXT[e?.code]??lifeErrorText(e?.code);st.error=true;}flagBoxFail(st,date);await prepareLife(ctx,st);await ctx.rerender();});
   const out=add(el('section',null,'panel next-panel life-panel'),null);out.id='life-today';
 
@@ -351,7 +391,7 @@ export function renderLifeToday(root,ctx,st){
   // V8W2-1·2: 칩을 누르면 그 칩이 활성(진하게, 이 기기에 기억 lb.dday.active), 활성 칩 아래 게이지(남은 몫 금 · 지나간 몫 빗금 · 남은 % · 주·개월 환산).
   const dd=ddayChips(defs.exams,date,readDdayActive(ctx.storage)),examText=examLineText(defs.exams,date),pickDday=role=>{writeDdayActive(ctx.storage,role);void ctx.rerender();};
   const examLine=dd.length?add(el('div',null,'life-exam'),ddayChipsNode(h,dd,'life-dday',pickDday),ddayGaugeNode(planMaker(doc),ddayGauge(defs.exams,dd.find(c=>c.main),date)),ctx.weekRange?.()??null):examText?add(el('div',null,'life-exam'),el('strong',examText,'life-dday'),hint(EXAM_NONE_AHEAD)):hint('시험 일정이 없습니다. 습관 편집에서 추가하세요.');   // V8FIX L-30: 지난 시험만 남으면 다음 시험 안내
-  const money=ctx.money?.(date)??null,ach=atDiaryDay(achieve({life:whole.life??null,study:whole.study??null,fin:whole.fin??null,today:date,money}),diaryOpenDate(ctx.now())),topLevel=ach.levels[ach.topArea];   // FIX50A (HUNT49 C1): 일기 연속은 04:00 일기 날 기준
+  const money=ctx.money?.(date)??null,ach=atDiaryDay(achieve({life:engineLife(whole.life??null,date),study:whole.study??null,fin:whole.fin??null,today:date,money}),diaryOpenDate(ctx.now())),topLevel=ach.levels[ach.topArea];   // FIX50A (HUNT49 C1): 일기 연속은 04:00 일기 날 기준
   const xpSlot=add(el('div',null,'life-xp-slot'),ring(ach.todayXp,ach.goalXp,{size:64}));xpSlot.id='xp-slot';xpSlot.setAttribute('aria-label','오늘 XP '+ach.todayXp+' / '+ach.goalXp);
   const chips=add(el('div',null,'life-chips'),el('span',ach.todayXp+' / '+ach.goalXp+' XP','life-xp-text'),(()=>{const n=el('span','연속 '+ach.streak.days+'일 '+multText(ach.streak.mult10),'life-chip-slot');n.id='streak-chip';return n;})(),(()=>{const n=el('span',AREA_TEXT[ach.topArea]+' Lv '+topLevel.level,'life-chip-slot');n.id='level-chip';return n;})());
   const title=ctx.achvTitle?.({doc,ach,life:whole.life??null,money,storage:ctx.storage});   // Q1C: 칭호 칩(앱이 넘긴다, 표시만)
@@ -448,7 +488,7 @@ export function renderLifeToday(root,ctx,st){
       else if(!STACK_DONE.includes(r.status)){st.message='공부 기록은 쌓았습니다 · 오늘 카드는 쌓지 못했습니다: '+st.message;st.error=true;}
     }
   }),'primary life-stack-btn');
-  const preview=(dirty||studyDirty)?previewAchieve({life:whole.life??null,study:whole.study??null,today:date,card:dirty?card:null,studyCard:studyDirty?st.studyCard.card:null,money}):null;
+  const preview=(dirty||studyDirty)?previewAchieve({life:engineLife(whole.life??null,date),study:whole.study??null,today:date,card:dirty?card:null,studyCard:studyDirty?st.studyCard.card:null,money}):null;
   renderQuestLine(h,questSlot,todayQuestLine(ach,preview),()=>ctx.questSheet?.({doc,ach,preview,today:date,life:whole.life??null,money,kit:ctx.kit,sheet,ctx}));
   const stackXp=preview?preview.todayXp-ach.todayXp:0;
   if(stackXp>0){stackBtn.setAttribute('aria-label','오늘 쌓기, 예상 +'+stackXp+' XP');add(stackBtn,el('span','+'+stackXp+' XP','life-stack-xp'));}
@@ -465,9 +505,9 @@ export function renderLifeToday(root,ctx,st){
 export function playView(ctx,st){
   const whole=ctx.getWhole(),life=whole.life??{habits:[],days:[],subjects:[],exams:null},defs=lifeDefs(life),fs=st.flowState,date=st.today;
   const card=fs.status==='LOCAL_DRAFT'?overlayDay(stackedDay(ctx,date),fs):fs.card,money=ctx.money?.(date)??null;
-  const ach=atDiaryDay(achieve({life:whole.life??null,study:whole.study??null,fin:whole.fin??null,today:date,money}),diaryOpenDate(ctx.now()));
+  const ach=atDiaryDay(achieve({life:engineLife(whole.life??null,date),study:whole.study??null,fin:whole.fin??null,today:date,money}),diaryOpenDate(ctx.now()));
   const dirty=fs.status==='LOCAL_DRAFT',studyDirty=st.studyCard?.status==='LOCAL_DRAFT';
-  const preview=(dirty||studyDirty)?previewAchieve({life:whole.life??null,study:whole.study??null,today:date,card:dirty?card:null,studyCard:studyDirty?st.studyCard.card:null,money}):null;
+  const preview=(dirty||studyDirty)?previewAchieve({life:engineLife(whole.life??null,date),study:whole.study??null,today:date,card:dirty?card:null,studyCard:studyDirty?st.studyCard.card:null,money}):null;
   const line=todayQuestLine(ach,preview),now=preview??ach;
   const daily=line.items.map(q=>{const d=(now.todayDay.daily??[]).find(x=>x.id===q.id)??{};return {...q,value:d.value??null,target:d.target??null,habitId:d.habitId??null};});
   const habits=defs.habits.map(h=>{const e=card.habits?.[h.id]??null;return {id:h.id,name:h.name,kind:h.kind,target:h.kind==='TIME'?h.target?.time??null:h.kind==='DURATION'?h.target?.minutes??null:h.target?.count??null,
@@ -812,7 +852,7 @@ function bricksTimer(ctx,st,h,defs,subjects,sec,act,recordNow,finishTimer,goalBr
       const {pausedAt:_p,...rest}=c;st.timer={...rest,restMs};writeTimer(store,st.timer);void ctx.rerender();
     };
     st.liveStop?.();
-    const live=renderLive(ctx,{timer:t,subject:ts??subject,open:st.liveOpen,draftCard:st.studyCard?.card??null,exams:defs.exams,ddayActive:readDdayActive(ctx.storage),goalBricks,on:{
+    const live=renderLive(ctx,{timer:t,subject:ts??subject,open:st.liveOpen,draftCard:st.studyCard?.card??null,exams:st.trackExams?.(defs)??defs.exams,ddayActive:readDdayActive(ctx.storage),goalBricks,on:{
       finish:act(()=>finishTimer(ts??subject,t.startIso,liveRecordMin(t,ctx.now()))),pause,resume,
       expand:()=>{st.liveOpen=true;void ctx.rerender();},collapse:()=>{st.liveOpen=false;void ctx.rerender();},
       storage:()=>{st.timer=readTimer(store);if(!st.timer)st.liveOpen=false;void ctx.rerender();}}});   // 다른 탭의 휴식·담기·취소를 따라간다
@@ -1157,6 +1197,8 @@ export function newHabitTarget(kind,text){
   if(kind==='COUNT'){const v=t===''?3:int(t);return v>=1&&v<=7?{...base,count:v,per:'WEEK'}:null;}
   return base;
 }
+// V24C: 화면 표시용 일정 = 그 길 일정(st.trackExams = 앱이 단 track-ui trackExamsOf, 수능 금고 = 같은 객체). 쓰기에 쓰는 defs는 그대로.
+const trackDefsOf=(st,d)=>{const e=st?.trackExams?.(d);return e&&e!==d.exams?{...d,exams:e}:d;};
 // ---- 습관·과목·시험 일정 편집 시트 ----
 export function openEditor(ctx,st){
   const doc=ctx.document??globalThis.document,h=maker(doc),{el,add,button,hint,input,select,field}=h;
@@ -1197,13 +1239,16 @@ export function openEditor(ctx,st){
     },'primary')),hint('삭제 대신 보관(숨김)을 씁니다 · 지난 기록은 그대로 남아요. 종류는 만든 뒤 바꿀 수 없어요. 오늘 고정을 끄면 오늘 탭 "더 보기"에 들어가요. 저장을 눌러야 반영돼요.'));
   };
   const subjectsPane=()=>{
+    // V24C: 편입 길(st.trackWarn = 앱이 단 track-ui subjectWarn, 빈 목록과 비교해 글이 나오면 지금 편입 길)이면 '시험 과목' 글 · 수능 과목을 보이게 하는 순간 길이 바뀐다는 확인 글(아래 err 줄, 저장은 그대로 누를 수 있음)
+    const xferNow=Boolean(st.trackWarn?.(defs.subjects,[]));
+    const warnHide=()=>{const w=st.trackWarn?.(defs.subjects,work.subjects)??null;if(w){err.textContent=w;err.hidden=false;}else if(err.textContent===st.trackWarn?.(defs.subjects,[]))err.hidden=true;};
     work.subjects.forEach((x,i)=>{
       const name=input(x.name,{maxlength:String(MAX_NAME),'aria-label':'과목 이름'});name.addEventListener('input',()=>{x.name=name.value;});
       const color=input(x.color,{'aria-label':'과목 색'},'color');color.addEventListener('input',()=>{x.color=color.value.toUpperCase();});
-      add(body,add(el('div',null,'life-edit-row'),name,color,toggle('수능 과목',x.exam,on=>{x.exam=on;}),toggle('징검다리',x.bridge,on=>{x.bridge=on;}),toggle('숨김',x.hidden,on=>{x.hidden=on;}),button('▲',()=>{move(work.subjects,i,-1);rerender();},'secondary'),button('▼',()=>{move(work.subjects,i,1);rerender();},'secondary')));
+      add(body,add(el('div',null,'life-edit-row'),name,color,toggle(xferNow?'시험 과목':'수능 과목',x.exam,on=>{x.exam=on;}),toggle('징검다리',x.bridge,on=>{x.bridge=on;}),toggle('숨김',x.hidden,on=>{x.hidden=on;warnHide();}),button('▲',()=>{move(work.subjects,i,-1);rerender();},'secondary'),button('▼',()=>{move(work.subjects,i,1);rerender();},'secondary')));
     });
     const nn=input('',{maxlength:String(MAX_NAME),placeholder:'새 과목 이름'});
-    add(body,add(el('div',null,'life-edit-row'),nn,button('과목 추가',()=>{const name=nn.value.trim();if(!name){showErr('INVALID_LIFE_TEXT');return;}work.subjects.push({id:'s'+ctx.uid().slice(0,12),name,color:NEW_SUBJECT_COLOR,exam:false,bridge:false,hidden:false,order:work.subjects.length});rerender();},'primary')),hint('생물은 수능 과목이 아니라 공부를 시작하게 만드는 징검다리 과목입니다.'));
+    add(body,add(el('div',null,'life-edit-row'),nn,button('과목 추가',()=>{const name=nn.value.trim();if(!name){showErr('INVALID_LIFE_TEXT');return;}work.subjects.push({id:'s'+ctx.uid().slice(0,12),name,color:NEW_SUBJECT_COLOR,exam:false,bridge:false,hidden:false,order:work.subjects.length});rerender();},'primary')),xferNow?null:hint('생물은 수능 과목이 아니라 공부를 시작하게 만드는 징검다리 과목입니다.'));
   };
   const examsPane=()=>{
     work.exams.items.forEach((x,i)=>{
@@ -1512,7 +1557,7 @@ export function renderHabitBoard(root,ctx,st,{actionDefs=[],actionDays={},action
   // V7B: "습관 고르기"(넣고 빼기·이름·순서) 시트를 성취표 머리에 둔다. 자세한 목표·난이도·고정은 기존 편집 시트 그대로
   add(sec,add(el('div',null,'hb-head'),el('h2',BOARD_TEXT.title,'panel-title'),add(el('div',null,'buttons hb-head-actions'),button(PICK_TEXT.open,()=>openHabitPicker(ctx,st),'secondary hb-pick'),button(BOARD_TEXT.add,()=>openEditor(ctx,st),'primary hb-add'))),
     add(el('div',null,'hb-nav'),seg,button('◀',go(step(-1)),'secondary'),el('strong',range,'hb-range'),button('▶',go(step(1)),'secondary'),b.anchor!==today?button('오늘로',go(today),'secondary'):null));   // V21A(D8): 날짜 막대·띠와 같은 '오늘로'
-  const ach=achieve({life:whole.life??null,study:whole.study??null,fin:whole.fin??null,today,money:ctx.money?.(today)??null}),wk=ach.currentWeek?.habitBricks??0;   // 벽돌 수는 쌓은 기록 기준(오늘 화면 XP와 같음)
+  const ach=achieve({life:engineLife(whole.life??null,today),study:whole.study??null,fin:whole.fin??null,today,money:ctx.money?.(today)??null}),wk=ach.currentWeek?.habitBricks??0;   // 벽돌 수는 쌓은 기록 기준(오늘 화면 XP와 같음)
   add(sec,el('p',BOARD_TEXT.bricks(wk,ach.habitBricks??0),'hb-bricks'),hint(BOARD_TEXT.brickRule));
   if(st.message)add(sec,el('p',st.message,st.error?'notice error life-message':'notice life-message'));
   const wrap=add(el('div',null,'hb-scroll'),null),table=el('table',null,'hb-table'+(b.mode==='MONTH'?' hb-month':''));add(wrap,table);
@@ -1903,7 +1948,7 @@ export function dayNavMin(whole,today){
 const ymShift=(ym,n)=>{const t=Number(ym.slice(0,4))*12+Number(ym.slice(5,7))-1+n;return String(Math.floor(t/12)).padStart(4,'0')+'-'+String(t%12+1).padStart(2,'0');};
 // 그날 XP = 오늘 카드 머리(renderLifeToday)와 같은 계산을 그 날짜로(today = 그 날짜, 그날 돈 사실). 쌓은 기록만 읽는 투영이라 고친 값은 다시 그릴 때 한 번만 반영된다.
 function dayXp(ctx,whole,date){
-  try{const a=achieve({life:whole.life??null,study:whole.study??null,fin:whole.fin??null,today:date,money:ctx.money?.(date)??null});return a.todayDay?.date===date?{xp:a.todayXp,goal:a.goalXp}:null;}catch{return null;}
+  try{const a=achieve({life:engineLife(whole.life??null,date),study:whole.study??null,fin:whole.fin??null,today:date,money:ctx.money?.(date)??null});return a.todayDay?.date===date?{xp:a.todayXp,goal:a.goalXp}:null;}catch{return null;}
 }
 export function renderDayNav(root,ctx,nav,{date=null,go}={}){
   const doc=ctx.document??globalThis.document,{el,add,button}=maker(doc);

@@ -7,7 +7,7 @@
 import {lifeDefs,kstDate,shiftDay,validateLifeData,SUBJECT_COLOR_KEYS,PLAN_BLOCKS} from './life-model.mjs';
 import {achieve} from './life-achieve.mjs';
 import {stable} from './life-rebase.mjs';
-import {planOf,sortedItems,actualOf,planVsActual,copyPlan,savePlanDay,planErrorText,unknownOutcome,PLAN_NOTICE_TEXT,barsText,rateText,RATE_MEANING,mondayOf,dateLabel,NO_SUBJECT_COLOR,choosePlanDate,followPlanToday,weekDraftChanged,
+import {planEngineLife as engineLife,planOf,sortedItems,actualOf,planVsActual,copyPlan,savePlanDay,planErrorText,unknownOutcome,PLAN_NOTICE_TEXT,barsText,rateText,RATE_MEANING,mondayOf,dateLabel,NO_SUBJECT_COLOR,choosePlanDate,followPlanToday,weekDraftChanged,
   daySessions,linkPlan,readPlanMarks,writePlanMarks,itemStateText,oldTarget,goalVsText,NEW_ITEM_BRICKS,todayDraft,studyDraftOf,SHOWN_BLOCKS,shownBlock,weekSpanText,weekSpanLabel,planItemEdited,planItemDone,planDoneSet,PLAN_DONE_SYNC} from './life-plan.mjs';
 import {openChipSheet,blockLabel,BLOCK_SHORT,titleOr,slotLabel} from './plan-today.mjs';
 export const WEEKDAYS=Object.freeze(['월','화','수','목','금','토','일']);
@@ -79,7 +79,7 @@ export function shortNames(subjects){
 // FIX68 (HUNT65 F7): studyDraft = 아직 쌓지 않은 오늘 공부 카드. 오늘 칸의 연결·"n개 중 m개"는 오늘 카드와 같이 초안으로 센다(표시만, 저장 0).
 export function weekGridModel({life=null,study=null,monday,today,draft=createWeekDraft(),storage=null,studyDraft=null}){
   const defs=lifeDefs(life),subjects=new Map(defs.subjects.map(s=>[s.id,s])),letters=shortNames(defs.subjects);
-  const ach=achieve({life,study,today}),weeks=new Map(ach.weeks.map(w=>[w.monday,w])),changed=new Set(changedDates(draft));
+  const ach=achieve({life:engineLife(life,today),study,today}),weeks=new Map(ach.weeks.map(w=>[w.monday,w])),changed=new Set(changedDates(draft));
   const days=[],subjectActual=new Map();let planned=0,actual=0,plannedToDate=0,achievedToDate=0,plannedLater=0,itemsTotal=0,itemsDone=0,itemsLater=0;
   for(let k=0;k<7;k++){
     const date=shiftDay(monday,k),items=sortedItems(dayItems(life,draft,date)),act=actualOf(weeks,date),pva=planVsActual(items,act),future=date>today;

@@ -6,7 +6,9 @@ import {rulesOf,ruleStatus,recurringKey,wonOf,within,dueDay,fallbackDay,CANDIDAT
 import {shiftMonth} from './fin-ledger.mjs';
 import {nextByMonths} from './fin-plan.mjs';
 import {lifeDefs,dDay,shiftDay} from './life-model.mjs';
+import {trackExams} from './track-model.mjs';   // V24B: 시험 알림 = 그 길 일정
 import {achieve} from './life-achieve.mjs';
+import {engineLife} from './track-model.mjs';   // V24C2: 엔진 입력 = 그 길 투영(수능 금고 = 같은 life 객체)
 import {buildingsOf,bricksOf} from './buildings.mjs';
 
 export const TOAST_KINDS=Object.freeze(['PAY','EXAM','LIFE']);
@@ -90,13 +92,13 @@ export const stackedToday=(life,today)=>life?.days?.some(d=>d.date===today)===tr
 // V22D (P10 LIFE 문구): 오늘 카드를 아직 안 쌓았고 연속이 1일 이상이면 그 연속 일수를 같이 보낸다(host 글 = "오늘 카드를 쌓으면 연속 n일이 이어져요"). 숫자 하나뿐이고 판정(쌓은 카드 유무)은 그대로.
 // 연속 = 화면과 같은 엔진 값(achieve streak.days, 쌓인 기록만 · 저장 0). 계산이 실패하면 예전 글.
 export const LIFE_STREAK_MAX=9999;   // pc-toast-writer.mjs와 같다(시험이 대조)
-export function lifeStreak({life,study=null,today}){try{const n=achieve({life,study,today}).streak.days;return Number.isInteger(n)&&n>=1?Math.min(n,LIFE_STREAK_MAX):0;}catch{return 0;}}
+export function lifeStreak({life,study=null,today}){try{const n=achieve({life:engineLife(life,today),study,today}).streak.days;return Number.isInteger(n)&&n>=1?Math.min(n,LIFE_STREAK_MAX):0;}catch{return 0;}}
 // host로 보낼 값. 울릴 것이 없으면 null.
 export function toastFor(kind,{life,fin,today,study=null}){
   // FIX31 (D8): host(pc-toast-writer.mjs PAY_MAX)가 받는 건수는 60까지다. 넘으면 60과 "이상" 표지를 보내 "60건 이상"으로 띄운다.
   if(kind==='PAY'){const count=payDueCount(fin,today);return !count?null:count>PAY_MAX?{kind,count:PAY_MAX,more:true}:{kind,count};}
   if(!life)return null;   // 투영을 못 읽었으면 알리지 않는다(잘못 울리는 것보다 안 울리는 쪽)
-  if(kind==='EXAM'){const e=examDue(lifeDefs(life).exams,today);return e?{kind,name:e.name,days:e.days}:null;}
+  if(kind==='EXAM'){const e=examDue(trackExams(lifeDefs(life)),today);return e?{kind,name:e.name,days:e.days}:null;}   // V24B: 그 길 일정만(수능 금고 = 일정 그대로)
   if(kind==='LIFE'){if(stackedToday(life,today))return null;const streak=lifeStreak({life,study,today});return streak?{kind,streak}:{kind};}
   return null;
 }
@@ -250,13 +252,13 @@ const markPlayFired=(kind,date,storage)=>writeJson(storage,PLAY_FIRED_KEY,{...lo
 // 오늘 안 끝낸 엔진 매일 퀘스트 수(쌓인 기록 기준, 화면 오늘 퀘스트 줄과 같은 엔진 값). 이미 쌓았으면 null(알리지 않음).
 export function questToastFor({life,study=null,today}){
   if(!life||stackedToday(life,today))return null;
-  let n=0;try{n=(achieve({life,study,today}).todayDay?.daily??[]).filter(q=>!q.done).length;}catch{return null;}
+  let n=0;try{n=(achieve({life:engineLife(life,today),study,today}).todayDay?.daily??[]).filter(q=>!q.done).length;}catch{return null;}
   return n>=1?{kind:'QUEST',count:Math.min(n,QUEST_TOAST_MAX)}:null;
 }
 // 다음 건물까지 남은 벽돌: 쌓인 공부 벽돌(오늘 쌓은 것 뺌) + 오늘 벽돌(타이머·초안 포함, study-chime brickProgress todayBricks). 탑 탭 buildingsOf와 같은 표.
 export function nearLeftOf({life=null,study=null,today,todayBricks}){
   if(!Number.isFinite(todayBricks)||todayBricks<0)return null;
-  const ach=achieve({life,study,today}),stacked=ach.todayDay?.date===today?ach.todayDay.bricks??0:0;
+  const ach=achieve({life:engineLife(life,today),study,today}),stacked=ach.todayDay?.date===today?ach.todayDay.bricks??0:0;
   return buildingsOf(bricksOf(ach)-stacked+todayBricks).next?.left??null;
 }
 export const nearBody=left=>left===NEAR_LEFT?{kind:'NEAR',left}:null;

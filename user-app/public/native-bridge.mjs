@@ -103,6 +103,8 @@ export function normalizePayApp(raw){
   const label=typeof raw.label==='string'&&raw.label.trim()?raw.label.trim().slice(0,60):null;
   return {package:raw.package,label,allowed:raw.allowed===true};
 }
+// V24K: 기기 시계 기준 날짜(앱 ReminderScheduler의 LocalDate.now()와 같은 기준). 밤 알림 건너뛰기용 날짜 1개.
+export const localDayOf=ms=>{const d=new Date(ms);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');};
 export const kstDateOf=at=>new Date(at+9*3600000).toISOString().slice(0,10);
 export const kstTimeOf=at=>new Date(at+9*3600000).toISOString().slice(11,16);
 // 알림 시각 ±5분이 걸치는 KST 날짜(거래에는 시각이 없어 날짜로 비교한다, 자정 근처면 2개).
@@ -152,8 +154,11 @@ export const gameReminderKey=(g,stackedToday)=>JSON.stringify([Boolean(stackedTo
 export const REMINDER_PLAIN_TEXT=Object.freeze({morning:'오늘 카드를 열어 하나씩 쌓아 보세요.',night:'자기 전에 오늘 카드를 쌓아 두세요.'});
 export const WEEKLY_EXTRA=3;
 export const REMINDER_FOLLOW=/^lb-(?:morning-next|night-next|weekly-\d)$/;
-export function buildReminders(prefs,{now,stackedToday=false,bedtime=null,game=null}={}){
+// V24K: 새 APK(다리에 markStacked가 있음)에만 알림 누름 자리를 더 깊게 보낸다(app.mjs NOTICE_ROUTES). 옛 APK에는 옛 값(#today) 그대로.
+export const PLAY_TABS=Object.freeze({quest:'#today-quest',focus:'#focus'});
+export function buildReminders(prefs,{now,stackedToday=false,bedtime=null,game=null,play=false}={}){
   const p=normalizeReminders(prefs),list=[];
+  if(play)return buildReminders(prefs,{now,stackedToday,bedtime,game}).map(x=>/^lb-(?:morning|night)/.test(x.id)?{...x,tab:PLAY_TABS.quest}:x.id==='lb-focus'?{...x,tab:PLAY_TABS.focus}:x);
   const mNum=game&&cnt(game.quests)&&cnt(game.streak)?REMINDER_GAME_TEXT.morning(game.quests,game.streak):null;
   const nBody=game&&cnt(game.streak)&&game.streak>0&&Number.isInteger(game.need)&&game.need>0?REMINDER_GAME_TEXT.night(game.need,game.streak+1):REMINDER_PLAIN_TEXT.night;
   if(p.morning.on){
@@ -332,7 +337,7 @@ export function createNativeBridge({native=globalThis.LifeBrickNative,storage,no
     return out;
   };
   // 홈 위젯(P4C): 요약은 widget-summary.mjs가 만들고 검사한다. 같은 내용(갱신 시각 빼고)이면 10분 안에는 다시 보내지 않는다.
-  let widgetSent=null,widgetSentAt=0,extraReminders=[];
+  let widgetSent=null,widgetSentAt=0,extraReminders=[],heroSent=null,heroSentAt=0;
   const api={
     available,
     // 옛 APK(메서드 없음)는 BRIDGE_UNAVAILABLE로 조용히 끝난다(오류 아님). 실패해도 화면은 계속 돈다.
@@ -345,7 +350,22 @@ export function createNativeBridge({native=globalThis.LifeBrickNative,storage,no
       if(r.ok===true){widgetSent=key;widgetSentAt=now();}
       return r;
     },
-    clearWidget(){widgetSent=null;widgetSentAt=0;return available()?callNative(native,'clearWidget'):{ok:false,error:'BRIDGE_UNAVAILABLE'};},
+    clearWidget(){widgetSent=null;widgetSentAt=0;heroSent=null;heroSentAt=0;return available()?callNative(native,'clearWidget'):{ok:false,error:'BRIDGE_UNAVAILABLE'};},
+    // V24K: 새 APK 다리 메서드는 있을 때만 쓴다(옛 APK = 메서드 없음 → 지금처럼: 진동은 navigator.vibrate, 밤 알림은 예약 때만 판단, 위젯 캐릭터 줄 없음, 알림 자리 옛 값).
+    features(){const ok=available(),has=name=>ok&&typeof native?.[name]==='function';return {vibrate:has('vibrate'),stacked:has('markStacked'),hero:has('setWidgetHero')};},
+    // 손맛 진동(짧은 패턴: 숫자 하나 또는 [켬,쉼,…], 다리가 길이 상한을 다시 검사). 설정의 진동 스위치는 부르는 쪽(play-today createFeel)이 먼저 본다.
+    vibrate:pattern=>api.features().vibrate?callNative(native,'vibrate',JSON.stringify(pattern)):{ok:false,error:'BRIDGE_UNAVAILABLE'},
+    markStacked:date=>DATE.test(date??'')&&api.features().stacked?callNative(native,'markStacked',date):{ok:false,error:'BRIDGE_UNAVAILABLE'},
+    // 위젯 캐릭터 줄(widget-hero.mjs). 위젯 요약과 같은 규칙: 검사 통과만, 같은 내용이면 10분 안에는 다시 보내지 않는다.
+    pushWidgetHero(hero,{check=null}={}){
+      if(!api.features().hero)return {ok:false,error:'BRIDGE_UNAVAILABLE'};
+      if(check&&!check(hero))return {ok:false,error:'BAD_HERO'};
+      let json;try{json=JSON.stringify(hero);}catch{return {ok:false,error:'BAD_HERO'};}
+      if(json===heroSent&&now()-heroSentAt<WIDGET_RESEND_MS)return {ok:true,skipped:true};
+      const r=callNative(native,'setWidgetHero',json);
+      if(r.ok===true){heroSent=json;heroSentAt=now();}
+      return r;
+    },
     permissions(){const r=callNative(native,'permissionState');return r.ok?{notificationAccess:r.notificationAccess===true,notifications:r.notifications===true,calendar:r.calendar===true}:null;},
     error:()=>lastError,
     openAccessSettings:()=>callNative(native,'openNotificationAccessSettings'),
@@ -401,8 +421,10 @@ export function createNativeBridge({native=globalThis.LifeBrickNative,storage,no
     pushReminders({stackedToday=false,bedtime=null,extra=null,game=null}={}){
       if(!available())return {ok:false,error:'BRIDGE_UNAVAILABLE'};
       if(Array.isArray(extra))extraReminders=extra;
+      // V24K: 새 APK면 오늘 쌓음 날짜(기기 날짜 1개, 기록 내용 0)를 알려 두고(밤 알림이 울리기 직전에 보고 건너뜀) 알림 자리를 더 깊게.
+      const play=api.features().stacked;if(play&&stackedToday)api.markStacked(localDayOf(now()));
       // V22G: 상한에 걸리면 이어 부르기(-next·주간 -2~-4, 뒤에서부터)를 먼저 뺀다 → 가져온 일정 알림 개수는 V22G 전과 같음.
-      const base=buildReminders(api.reminderPrefs(),{now:now(),stackedToday,bedtime,game}),over=base.length+extraReminders.length-64;
+      const base=buildReminders(api.reminderPrefs(),{now:now(),stackedToday,bedtime,game,play}),over=base.length+extraReminders.length-64;
       const drop=new Set(over>0?base.filter(x=>REMINDER_FOLLOW.test(x.id)).reverse().slice(0,over).map(x=>x.id):[]);
       const list=[...base.filter(x=>!drop.has(x.id)),...extraReminders].slice(0,64);
       return callNative(native,'scheduleReminders',JSON.stringify(list));

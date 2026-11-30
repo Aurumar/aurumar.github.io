@@ -4,6 +4,7 @@
 // 제안 표 형식 정본: AUTOPILOT\design\STUDY_SUGGEST_FORMAT_V1.md
 import {lifeDefs,shiftDay,kstDate,subjectOfSession,BRICK_MINUTES,MAX_PLAN_BRICKS} from './life-model.mjs';
 import {achieve,SUBJECT_BY_CODE} from './life-achieve.mjs';
+import {engineLife} from './track-model.mjs';   // V24C2: 엔진 입력 = 그 길 투영(수능 금고 = 같은 life 객체)
 import {daySummary,mondayOf,dateLabel,openPlanEditor,barsText,rateText} from './life-plan.mjs';
 import {projectStudy} from './study-projection.mjs';
 import {latestByAssistant,reportNodes,reportResultText,AI_GATE_TEXT} from './ai-gate.mjs';
@@ -68,7 +69,7 @@ export function basicDiagnosis({life=null,study=null,today}){
     if(d.date<from||d.date>today)continue;
     for(const s of d.data.sessions)if(s.state==='COMPLETED'||s.state==='VERIFIED')row(subjectOfSession(s.id)??SUBJECT_BY_CODE[s.subject]??'?').minutes+=s.confirmedMin;
   }
-  const ach=achieve({life,study,today});
+  const ach=achieve({life:engineLife(life,today),study,today});
   let planned=0,achieved=0;
   for(let k=0;k<DIAG_DAYS;k++){
     const s=daySummary(life,ach,shiftDay(from,k));

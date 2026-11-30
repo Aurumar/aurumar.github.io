@@ -3,6 +3,7 @@
 // 같은 달성은 한 번만: 이 기기 장부(lb.celebrate.seen.v1, 달성 열쇠 문자열만)에 적는다. 장부가 처음이면(첫 실행·새 시작) 지금까지의 달성은 조용히 장부에만 넣는다(한꺼번에 수십 개가 뜨지 않게).
 // 계산은 저장하지 않는 투영(achieve·achievements·평생 등급·건물 수집)만 쓴다. 기록 쓰기·새 기록 종류·서버 없음. 화면 규칙: DOM 생성 함수만(innerHTML·인라인 style 없음).
 import {achieve,AREAS} from './life-achieve.mjs';
+import {engineLife} from './track-model.mjs';   // V24C2: 엔진 입력 = 그 길 투영(수능 금고 = 같은 life 객체)
 import {achievements,unlockedTitles,nearDone} from './life-achv.mjs';
 import {kstDate} from './life-model.mjs';
 import {STUDY_STAGES,stageOf,lifetimeMinutes,hoursLeftText} from './study-stage.mjs';
@@ -72,7 +73,7 @@ export function settleCelebrations(items,storage,st={}){
 // 상태·탑·오늘 화면이 부른다(앱이 넘긴다). whole = 화면이 읽는 사본, money = 날짜 → 돈 사실(없으면 null).
 export function collectCelebrations({whole,nowIso,money=null}){
   const today=kstDate(String(nowIso)),m=typeof money==='function'?(()=>{try{return money(today)??null;}catch{return null;}})():money;
-  const life=whole?.life??null,ach=achieve({life,study:whole?.study??null,fin:whole?.fin??null,today,money:m});
+  const life=whole?.life??null,ach=achieve({life:engineLife(life,today),study:whole?.study??null,fin:whole?.fin??null,today,money:m});
   const list=achievements(ach,{life,money:m}).list;
   return celebrationItems({ach,list,minutes:lifetimeMinutes(whole?.study??null)});
 }

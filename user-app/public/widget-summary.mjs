@@ -4,7 +4,7 @@
 // 금액·가게 이름·일기 글·메모·할 일 글자·건강 수치 칸은 없다. 계획 줄에서 글자는 과목 이름뿐이다(할 일 글자 title 은 싣지 않는다).
 // 모르는 값은 null(0과 다르다, 위젯은 "—"). 앱(WidgetData.java)도 같은 목록으로 다시 검사하고 모르는 키가 있으면 요약 전체를 거부한다.
 import {achieve} from './life-achieve.mjs';
-import {todayPlanModel} from './plan-today.mjs';
+import {todayPlanModel,engineLife} from './plan-today.mjs';   // V24C2: engineLife = 엔진 입력 투영(life-plan 짧은 사본)
 
 export const WIDGET_VERSION=1;
 export const WIDGET_KEYS=Object.freeze(['v','date','at','bricks','goal','floors','streak','mult10','area','level','xp','xpGoal','plan','week','tip']);
@@ -64,7 +64,7 @@ export function buildWidgetSummary({ach,planRows=[],today,at}){
 // 쌓인 기록 → 요약. 화면이 쓰는 것과 같은 계산(achieve·오늘 계획 카드)을 그대로 쓴다.
 // FIX68 (HUNT65 F7): marks = 이 기기의 손 완료·"다른 항목으로" 값(앱이 life-plan readPlanMarks로 읽어 넘긴다, 이 모듈은 저장소를 읽지 않는다). 오늘 계획 카드와 같은 연결로 센다(없으면 예전 그대로).
 export function widgetSummaryOf({life=null,study=null,fin=null,money=null,today,at,marks=null}){
-  const ach=achieve({life,study,fin,today,money});
+  const ach=achieve({life:engineLife(life,today),study,fin,today,money});
   const m=todayPlanModel({life,study,date:today,today,marks});
   return buildWidgetSummary({ach,planRows:m.rows,today,at});
 }

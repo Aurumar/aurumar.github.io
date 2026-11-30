@@ -511,15 +511,20 @@ export function renderRestart(doc,v,io){
 // 손맛 묶음: touch()는 사용자 동작(누름·키, 앱이 잡는 단계에서) 안에서만 불러 AudioContext를 만든다(chime.arm). cue(kind)는 방금(5초 안) 누른 뒤이고 화면이 보일 때만
 // 소리(체크 소리 켬)·진동(진동 켬, navigator.vibrate가 있을 때)을 낸다. 같은 순간의 신호는 센 것 하나만(체크 < 벽돌 < 클리어). 진동이 없거나 막혀도 조용히 넘어간다.
 export function createFeel({chime=null,notes={},settings=()=>null,nav=null,doc=null,nowMs=()=>Date.now(),later=(f,ms)=>setTimeout(f,ms)}={}){
-  let touched=-Infinity,pending=null,last=null;
+  let touched=-Infinity,pending=null,last=null,buzzer=null;
   const N={...FEEL_NOTES,...notes},hidden=()=>doc?.visibilityState==='hidden',recent=()=>nowMs()-touched<=FEEL_ACT_MS;
+  // V24K: 앱 다리 진동(useBuzz로 꽂음, 새 APK만)이 true/false를 주면 그것으로, null(다리 없음·옛 APK)이면 지금처럼 navigator.vibrate.
+  const viaBridge=p=>{try{return buzzer?buzzer(p):null;}catch{return false;}};
   const fire=kind=>{
     const s=feelSettings(settings()),out={kind,sound:'OFF',buzz:'OFF'};
     if(s.checkSound&&chime)try{out.sound=chime.notes(N[kind]);}catch{out.sound='SILENT';}
-    if(s.vibrate){if(typeof nav?.vibrate!=='function')out.buzz='NONE';else try{out.buzz=nav.vibrate(FEEL_BUZZ[kind])===false?'REFUSED':'BUZZ';}catch{out.buzz='REFUSED';}}
+    const b=s.vibrate?viaBridge(FEEL_BUZZ[kind]):null;
+    if(b===true||b===false)out.buzz=b?'BUZZ':'REFUSED';
+    else if(s.vibrate){if(typeof nav?.vibrate!=='function')out.buzz='NONE';else try{out.buzz=nav.vibrate(FEEL_BUZZ[kind])===false?'REFUSED':'BUZZ';}catch{out.buzz='REFUSED';}}
     return out;
   };
   return {
+    useBuzz(fn){buzzer=typeof fn==='function'?fn:null;},
     touch(){touched=nowMs();if(feelSettings(settings()).checkSound)try{chime?.arm?.();}catch{/* 소리만 안 난다 */}},
     recent,
     cue(kind){
@@ -587,4 +592,25 @@ export const bricksOkOf=({restDay,bricks,goalBricks})=>Boolean(restDay)||!(Numbe
 export function clearNote({done,total,restDay,bricks,goalBricks}){
   if(!(total>0&&done>=total)||bricksOkOf({restDay,bricks,goalBricks}))return null;
   return {kind:'clear',text:PLAY_FIX_TEXT.clearLeft(Math.ceil(goalBricks-Number(bricks||0)))};
+}
+
+// ---------- V24E_FIRST_SCREEN 첫 화면 글 줄이기 (설계 V24A DESIGN 5-1, 통제탑 결정 V24_DECISIONS 5) ----------
+// 폰 한 열(2열이 아닐 때)은 상태가 있는 칩만 부제를 남긴다: 계획 = "다음: …"(앱 값 그대로) · 돈 = "결제 알림 n건"(V23A C) 또는 "빠른 지출". 습관·공부·기분·더보기 부제는 뺀다(칩 높이 = 최소 높이 그대로).
+// 2열(폴드·PC)은 그대로. 퀘스트 벽돌 줄 부제의 "누르면 집중 시작"은 모든 폭에서 뺀다(누르면 집중 시작인 것은 누르는 순간 안다). 늘리는 글 0, 값·쓰기 0.
+export const LEAN_TEXT=Object.freeze({money:'빠른 지출',focusTail:' · 누르면 집중 시작'});
+export const LEAN_KEEP=Object.freeze(['plan','money']);
+// plan = 계획 칩에 상태(다음 계획)가 있음(없으면 기본 글 "계획 · 달력"도 뺀다).
+export function leanChipSub(sub,{wide=false,pay=0,plan=true}={}){
+  if(wide||!sub)return sub;
+  const out={};for(const k of Object.keys(sub))out[k]=LEAN_KEEP.includes(k)?sub[k]:'';
+  if(!plan&&'plan' in out)out.plan='';
+  if(!(pay>0)&&'money' in out)out.money=LEAN_TEXT.money;
+  return out;
+}
+const leanRow=r=>r?.key==='daily:bricks'&&typeof r.sub==='string'&&r.sub.includes(LEAN_TEXT.focusTail)?{...r,sub:r.sub.replace(LEAN_TEXT.focusTail,'')}:r;
+// questRows(·play-quest todayRows) 결과의 rows·all만 같은 모양으로 바꿔 돌려준다(바뀔 줄이 없으면 같은 배열). 앱은 같은 객체에 덮어쓴다(퀘스트 카드가 그 객체를 읽음).
+export function leanQuests(q){
+  if(!q||!Array.isArray(q.rows))return q;
+  const map=a=>{if(!Array.isArray(a))return a;const b=a.map(leanRow);return b.every((r,i)=>r===a[i])?a:b;};
+  return {rows:map(q.rows),all:map(q.all)};
 }

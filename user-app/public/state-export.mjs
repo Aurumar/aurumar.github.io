@@ -7,6 +7,7 @@
 // 형식 정본: AUTOPILOT\design\STATE_FORMAT_V1.md (8·9절 범위는 작업 B47 지시서가 정한다).
 import {lifeDefs,entryDone,entryUncounted,nearestExam,dDay,shiftDay,kstDate,hhmmFromIso,subjectOfSession,diaryOpenDate,examStatusOf} from './life-model.mjs';
 import {achieve,SUBJECT_BY_CODE,studyBricks,smallWeight} from './life-achieve.mjs';
+import {engineLife} from './track-model.mjs';   // V24C2: 엔진 입력 = 그 길 투영(수능 금고 = 같은 life 객체)
 import {todayPlanModel} from './plan-today.mjs';
 import {readPlanMarks} from './life-plan.mjs';
 import {moneyFacts} from './life-money-facts.mjs';
@@ -14,6 +15,7 @@ import {csatTarget} from './life-plan.mjs';
 import {ddayGauge,splitEventNotes} from './life-plan.mjs';   // V10B-6: 위젯 dday·events 칸
 import {eventDates,eventColorOf,eventColorHex} from './life-plan.mjs';   // V12A: 반복 일정 펼치기 · 일정 색
 import {examDisplayName} from './life-plan.mjs';   // V12C-6: 위젯 dday 이름 = 화면 이름("2028 수능")
+import {trackOf,trackExams} from './track-model.mjs';   // V24B: 가장 가까운 시험·위젯 dday = 그 길 일정(편입이면 "2028 편입")
 import {feelOfFin,feelExport,feelExportText,feelTodayOf} from './fin-feel.mjs';
 import {STACK_DONE} from './life-flow.mjs';
 import {projectStudy} from './study-projection.mjs';
@@ -111,9 +113,9 @@ function vaultInfo(fin,today){
 }
 function examInfo(life,today){
   if(!life)return null;
-  const exams=lifeDefs(life).exams,near=nearestExam(exams,today),csat=csatTarget(exams);
+  const defs=lifeDefs(life),xfer=trackOf(defs.subjects)==='XFER',exams=trackExams(defs),near=nearestExam(exams,today),csat=csatTarget(exams);   // V24B: 그 길 일정 · csat 칸 = 메인 목표(형식 v1 그대로)
   const csatOut=csat&&csat.date>=today?{name:clean(csat.name),status:clean(examStatusOf(csat),4),date:csat.date,dDay:dDay(today,csat.date),isNearest:Boolean(near&&near.id===csat.id)}:null;
-  return {nearest:near?{name:clean(near.name),date:near.date,dDay:near.dDay}:null,csat:csatOut};
+  return {nearest:near?{name:clean(near.name),date:near.date,dDay:near.dDay}:null,csat:csatOut,...(xfer?{track:'XFER'}:{})};
 }
 function yesterdayInfo(life,today,includeLine){
   if(!life)return null;
@@ -150,8 +152,8 @@ function healthSummaryOf(hlt,today){
 export function snapshotFromViews({life=null,study=null,fin=null,hlt=null,now,includeLine=false,includeStudy=false,includeHealth=false,deviceName=DEVICE_NAME}){
   const today=kstDate(now);
   // 지난 일요일 기준 계산을 먼저 하고 오늘 기준 계산을 마지막에 해, achieve의 마지막 결과 보관이 오늘 값으로 남게 한다(화면 계산을 다시 하지 않게).
-  const before=life?guard(()=>achieve({life,study,fin,today:lastSunday(today),money:moneyFacts(fin,lastSunday(today))})):null;
-  const ach=life?guard(()=>achieve({life,study,fin,today,money:moneyFacts(fin,today)})):null;
+  const before=life?guard(()=>achieve({life:engineLife(life,lastSunday(today)),study,fin,today:lastSunday(today),money:moneyFacts(fin,lastSunday(today))})):null;
+  const ach=life?guard(()=>achieve({life:engineLife(life,today),study,fin,today,money:moneyFacts(fin,today)})):null;
   return {today,exportedAt:today+' '+hhmmFromIso(now),device:clean(deviceName),
     habits:guard(()=>habitWindow(life,today)),
     bricks:ach?guard(()=>brickWeeks(ach,study)):null,
@@ -214,7 +216,7 @@ function vaultLines(s){
 function sectionExams(s){
   const e=s.exams;
   if(!e)return ['- 이름: UNKNOWN / 날짜: UNKNOWN / D-day: UNKNOWN'];
-  const out=[];
+  const out=e.track==='XFER'?['- 길: 편입']:[];   // V24B: 편입 길일 때만 한 줄(수능 길 글 그대로)
   if(e.nearest&&dateOK(e.nearest.date)&&Number.isInteger(e.nearest.dDay))out.push('- 이름: '+(clean(e.nearest.name)||UNKNOWN)+' / 날짜: '+e.nearest.date+' / D-day: '+e.nearest.dDay);
   else out.push('- 이름: UNKNOWN / 날짜: UNKNOWN / D-day: UNKNOWN');
   const c=e.csat;
@@ -388,7 +390,7 @@ export const focusStale=(last,nowIso)=>Boolean(last?.focus?.running)&&!(Date.par
 export function widgetStatusOf({life=null,study=null,fin=null,money=null,now,device='PC',title=null,lastSyncAt=null,marks=null,planStorage=null,timer=null,events=null,hideEvent=null}){   // V19A: hideEvent = 앱이 빼 달라는 일정(공모주 일정 꺼짐), 없으면 그대로
   const at=isoOf(now);if(!at)throw new Error('BAD_NOW');
   const today=kstDate(at),diaryDay=diaryOpenDate(at);
-  const ach=life?guard(()=>achieve({life,study,fin,today,money})):null,top=ach?.levels?.[ach.topArea]??null;
+  const ach=life?guard(()=>achieve({life:engineLife(life,today),study,fin,today,money})):null,top=ach?.levels?.[ach.topArea]??null;
   const plan=life?guard(()=>todayPlanModel({life,study,date:today,today,marks:marks??(planStorage?readPlanMarks(planStorage,today):null)})):null;
   const day=ach?.days?.find(d=>d.date===diaryDay)??null;
   return {v:1,device:WIDGET_FILE_DEVICES.includes(device)?device:'PC',exported_at:at,diary_day:diaryDay,
@@ -396,7 +398,7 @@ export function widgetStatusOf({life=null,study=null,fin=null,money=null,now,dev
     bricks_total:ach?guard(()=>studyBricks(ach.weeks)+smallWeight(ach.weeks)):null,bricks_week:ach?.currentWeek?.value??null,streak_days:ach?.streak?.days??null,
     diary_done:Boolean(day?.diary),plan_done:plan?.achievedMarked??plan?.achieved??null,plan_total:plan?.planned??null,last_sync_at:isoOf(lastSyncAt),
     bricks_today:ach?.todayDay?.value??null,bricks_goal_day:ach?.goalBricks??null,focus_min_by_hour_7d:guard(()=>focusMinByHour(study,today)),focus:focusFromTimer(timer),
-    dday:life?guard(()=>widgetDday(lifeDefs(life).exams,today)):null,events:guard(()=>widgetEvents(typeof hideEvent==='function'&&Array.isArray(events)?events.filter(e=>!hideEvent(e)):events,today))};
+    dday:life?guard(()=>widgetDday(trackExams(lifeDefs(life)),today)):null,events:guard(()=>widgetEvents(typeof hideEvent==='function'&&Array.isArray(events)?events.filter(e=>!hideEvent(e)):events,today))};
 }
 // FIX58Q (HUNT55 HS2): 잠금·로그아웃 때 바로 덮어쓰는 빈 숫자 파일. 칸은 지금 WIDGET_FILE_KEYS 전부: 숫자·칭호·마지막 동기화·EXP1 새 3칸은 null, 일기 false. 어느 프로필의 숫자도 싣지 않는다.
 export function widgetLockedStatus({now,device='PC'}){return widgetStatusOf({now,device});}

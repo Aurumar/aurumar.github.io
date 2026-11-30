@@ -12,6 +12,7 @@ import {LOAN_TYPES,LOAN_LIMITS,validateLoanData,loanTransition} from './public/l
 import {ASSET_TYPES,ASSET_LIMITS,validateAssetData,assetTransition} from './public/asset-model.mjs';   // V18B: 자산 목록 · 순자산(새 기록 종류 1개, 소유자 요청 2026-11-21, 쓰기는 순자산 문이 열려야)
 import {YEAR_TYPES,YEAR_LIMITS,validateYearData,yearTransition} from './public/year-grid-model.mjs';   // V19B: 과목별 연간 계획표(새 기록 종류 1개, 소유자 요청 2026-11-23, 쓰기는 연간 계획표 문이 열려야)
 import {FIXED_TYPES,FIXED_LIMITS,validateFixedData,fixedTransition} from './public/fixed-model.mjs';   // V19C: 고정 지출 · 카드 결제 주기(새 기록 종류 1개, 소유자 요청 2026-11-23, 쓰기는 고정 지출 문이 열려야)
+import {XFER_TYPES,XFER_LIMITS,validateXferData,xferTransition} from './public/uni-board.mjs';   // V24D: 지원 대학 보드 소유자 값(새 기록 종류 1개, 통제탑 결정 3 2026-11-30, 쓰기는 보드 동기화 문이 열려야)
 
 export const WL_FORMAT='LB_WHOLE_LIFE_1';
 export const DOMAIN_NAMES=Object.freeze({
@@ -22,8 +23,8 @@ export const DOMAIN_NAMES=Object.freeze({
 export const DOMAIN_CODES=Object.freeze(Object.keys(DOMAIN_NAMES));
 export const DOMAIN_STATUSES=Object.freeze(['ACTIVE','MAINTAIN','DEFERRED_WITH_REASON','UNKNOWN','NOT_APPLICABLE']);
 export const PLAN_STATUSES=Object.freeze(['ACTIVE','MAINTAIN','DEFERRED_WITH_REASON','COMPLETE','UNKNOWN']);
-export const ENTITY_TYPES=Object.freeze(['ACTION','DOMAIN','PLAN','EVENT','FINANCE','PREFERENCES',...FIN_TYPES,...HLT_TYPES,...STUDY_TYPES,...LIFE_TYPES,...CARD_TYPES,...RANGE_TYPES,...INVEST_TYPES,...LOAN_TYPES,...ASSET_TYPES,...YEAR_TYPES,...FIXED_TYPES]);
-const LIMITS={ACTION:100,DOMAIN:10,PLAN:200,EVENT:1000,FINANCE:500,PREFERENCES:1,...FIN_LIMITS,...HLT_LIMITS,...STUDY_LIMITS,...LIFE_LIMITS,...CARD_LIMITS,...RANGE_LIMITS,...INVEST_LIMITS,...LOAN_LIMITS,...ASSET_LIMITS,...YEAR_LIMITS,...FIXED_LIMITS};
+export const ENTITY_TYPES=Object.freeze(['ACTION','DOMAIN','PLAN','EVENT','FINANCE','PREFERENCES',...FIN_TYPES,...HLT_TYPES,...STUDY_TYPES,...LIFE_TYPES,...CARD_TYPES,...RANGE_TYPES,...INVEST_TYPES,...LOAN_TYPES,...ASSET_TYPES,...YEAR_TYPES,...FIXED_TYPES,...XFER_TYPES]);
+const LIMITS={ACTION:100,DOMAIN:10,PLAN:200,EVENT:1000,FINANCE:500,PREFERENCES:1,...FIN_LIMITS,...HLT_LIMITS,...STUDY_LIMITS,...LIFE_LIMITS,...CARD_LIMITS,...RANGE_LIMITS,...INVEST_LIMITS,...LOAN_LIMITS,...ASSET_LIMITS,...YEAR_LIMITS,...FIXED_LIMITS,...XFER_LIMITS};
 export const entityKey=(type,id)=>'sd11:'+type.toLowerCase()+':'+id;
 export function shape(v,keys){
   requireValue(v&&Object.getPrototypeOf(v)===Object.prototype&&Object.keys(v).sort().join('|')===[...keys].sort().join('|'),'INVALID_WHOLE_LIFE_SCHEMA');
@@ -55,6 +56,7 @@ export function validateData(type,id,d){
   if(ASSET_TYPES.includes(type)){validateAssetData(type,id,d);return;}
   if(YEAR_TYPES.includes(type)){validateYearData(type,id,d);return;}
   if(FIXED_TYPES.includes(type)){validateFixedData(type,id,d);return;}
+  if(XFER_TYPES.includes(type)){validateXferData(type,id,d);return;}
   if(type==='ACTION'){
     shape(d,['title','active','domain','planId','trackStreak']);text(d.title,100,false);
     requireValue(bool(d.active)&&domainOK(d.domain)&&nullableId(d.planId)&&bool(d.trackStreak),'INVALID_ACTION_DEFINITION');
@@ -149,6 +151,7 @@ function transition(v,old,ctx,provenance){
   if(ASSET_TYPES.includes(type)){assetTransition(v,old,ctx);return;}
   if(YEAR_TYPES.includes(type)){yearTransition(v,old,ctx);return;}
   if(FIXED_TYPES.includes(type)){fixedTransition(v,old,ctx);return;}
+  if(XFER_TYPES.includes(type)){xferTransition(v,old,ctx);return;}
   if(!old)requireValue([...ctx.entities.values()].filter(x=>x.entityType===type).length<LIMITS[type],'APP_ENTITY_LIMIT');
   if(type==='ACTION'){
     if(!ctx.actions.has(id))requireValue(ctx.actions.size<100,'APP_ACTION_LIMIT');

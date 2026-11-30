@@ -22,7 +22,15 @@ export const ERROR_CODE_TEXT=Object.freeze({
   'I-CONCEPT':'탐구: 개념 부족','I-CAUSE':'탐구: 원인·결과','I-DATA':'탐구: 자료 해석','I-TRANSFER':'탐구: 응용',
   'X-NOT_STARTED':'공통: 시작 못 함','X-INTERRUPTED':'공통: 풀다 끊김','X-SOURCE_BLOCKED':'공통: 자료를 못 봄','X-TIME_UNKNOWN':'공통: 걸린 시간 모름',
 });
-export const subjectText=code=>SUBJECT_TEXT[code]??'기타 과목';
+// V24B 길(편입/수능): 글만 바꾼다(코드·저장 칸 그대로). 공부 화면의 import 그래프가 고정이라(XW01·SH05) track-model.mjs와 같은 글·판정을 여기 짧게 둔다(같음 = 시험 track-model B-T9).
+export const SUBJECT_TEXT_XFER=Object.freeze({K:'국어',M:'수학',E:'영어',H:'한국사',S:'통합사회',C:'화학·생물·생화학'});
+export const STUDY_TRACK_TEXT=Object.freeze({XFER:Object.freeze({itemGuide:'번호만: 예) 기출 2025 생물 12번 → 2025-12',bookExample:'책 이름(예: 일반생물학)'})});
+const CSAT_ONLY_IDS=Object.freeze(['kor','math','eng','hist','soc','sci']);
+// 금고 투영의 과목 줄(저장된 SUBJECT_DEF) → 길. 저장된 것만 봐도 유효 목록과 같은 답이다(편입 과목이 저장돼 있으면 기본값이 섞이지 않는다).
+export function studyTrackOf(life){
+  try{const shown=(life?.subjects??[]).map(r=>r?.data).filter(s=>s&&!s.hidden);return shown.some(s=>String(s.id).startsWith('x-'))&&!shown.some(s=>CSAT_ONLY_IDS.includes(s.id))?'XFER':'CSAT';}catch{return 'CSAT';}
+}
+export const subjectText=(code,track='CSAT')=>(track==='XFER'?SUBJECT_TEXT_XFER:SUBJECT_TEXT)[code]??'기타 과목';
 export const errorCodeText=code=>ERROR_CODE_TEXT[code]??'기타 이유';
 // itemRef = 출처 표기:번호. 옛 카드도 같은 모양이다(모델이 검사). 모양이 다르면 그대로 보인다.
 export function itemRefText(ref){
@@ -36,7 +44,7 @@ export const mistakeRefText=(itemRef,book)=>book?book+' '+(bookRefText(itemRef)?
 const mistakeSubject=(id,code,nameOf)=>nameOf?.(id)??subjectText(code);
 // 오답 입력의 과목 고르기: 저장 코드 6개 + 생물. 생물은 코드 C 그대로, id = lf_bio_...(형식 변경 없음, D46 ★1).
 export const BIO_PICK='bio';
-export const mistakeSubjectOptions=()=>[...SUBJECTS.map(c=>[c,c==='C'?'통합과학':subjectText(c)]),[BIO_PICK,'생물']];
+export const mistakeSubjectOptions=(track='CSAT')=>[...SUBJECTS.map(c=>[c,c==='C'?(track==='XFER'?'화학·생화학':'통합과학'):subjectText(c,track)]),[BIO_PICK,'생물']];   // V24B: 편입 길이면 C = 화학·생화학(생물은 아래 따로)
 export const mistakeFieldsOf=(pick,newId)=>pick===BIO_PICK?{subject:'C',id:('lf_bio_'+newId()).slice(0,40)}:{subject:pick};
 // 최근 책 이름(새 기록을 늘리지 않고 카드를 훑어 계산한다, D46 2.3): 최근 카드부터 겹침 없이.
 export function recentBooks(cards,limit=5){
@@ -284,12 +292,13 @@ export function renderStudy(root,ctx,st){
   const mis=section('오답','문제 본문·정답·해설은 저장하지 않습니다. 출처와 번호, 틀린 이유, 짧은 메모만 남깁니다. 등록하면 복습일이 기본으로 다음 날로 들어갑니다. 이 칸은 출처·번호용 오답 목록이에요 · 문제 글·사진·정답은 위 "공부 카드"에 넣어요(따로 1·3·7·14·30일 복습).');
   // 쓰기 문이 닫혀 있으면 시중 문제집 선택지가 없다(D46 4.2). 출처·책은 넣은 뒤에도 남겨 같은 책을 3번 안에 다시 넣는다.
   const bookOpen=Boolean(st.ports?.recordsDoor?.()),provs=bookOpen?[...PROVENANCE,BOOK_TAG]:PROVENANCE,lastProv=provs.includes(st.lastProv)?st.lastProv:PROVENANCE[0];
-  const mSub=select(mistakeSubjectOptions(),SUBJECTS[0]),mProv=select(provs.map(p=>[p,PROV_TEXT[p]]),lastProv),mNum=input('',{maxlength:'35',placeholder:'번호(영문·숫자·.-_)'}),
-    mBook=input(st.lastBook??'',{maxlength:String(MAX_BOOK),placeholder:'책 이름(예: 수능완성)'}),mPage=input('',{inputmode:'numeric',maxlength:'5',placeholder:'쪽(숫자)'}),mItem=input('',{maxlength:'10',placeholder:'번호(영문·숫자)'}),
+  const track=studyTrackOf(ctx.getWhole?.()?.life),tt=STUDY_TRACK_TEXT[track];   // V24B: 편입 길이면 과목 이름·예시 글만 바뀐다(수능 길 = 지금 글)
+  const mSub=select(mistakeSubjectOptions(track),SUBJECTS[0]),mProv=select(provs.map(p=>[p,PROV_TEXT[p]]),lastProv),mNum=input('',{maxlength:'35',placeholder:'번호(영문·숫자·.-_)'}),
+    mBook=input(st.lastBook??'',{maxlength:String(MAX_BOOK),placeholder:track==='XFER'?tt.bookExample:'책 이름(예: 수능완성)'}),mPage=input('',{inputmode:'numeric',maxlength:'5',placeholder:'쪽(숫자)'}),mItem=input('',{maxlength:'10',placeholder:'번호(영문·숫자)'}),
     mCode=select(ERROR_CODES.map(c=>[c,errorCodeText(c)]),ERROR_CODES[0]),mEv=select(EVIDENCE_STATUS.map(e=>[e,EVIDENCE_TEXT[e]]),'USER_REPORTED'),mNote=input('',{maxlength:String(MAX_NOTE),placeholder:'메모(최대 '+MAX_NOTE+'자)'}),mDue=input(defaultReviewDue(date),{inputmode:'numeric',maxlength:'10'});
   for(const m of fs.card.mistakes)add(mis,row(mistakeSubject(m.id,m.subject,nameOf)+' · '+mistakeRefText(m.itemRef,m.book)+' · '+errorCodeText(m.errorCode),(m.note?m.note+' · ':'')+'증거: '+EVIDENCE_TEXT[m.evidence]+(m.reviewDue?' · 첫 복습 '+m.reviewDue:''),add(el('div',null,'buttons'),button('삭제',act(async()=>{await st.flow.removeRow(date,'mistakes',m.id);})))));
   if(!fs.card.mistakes.length)add(mis,hint('이 카드에 등록한 오답이 없습니다.'));
-  const plainRef=add(el('div',null,'study-ref-plain'),field('번호',mNum),hint(ITEM_NUMBER_GUIDE));
+  const plainRef=add(el('div',null,'study-ref-plain'),field('번호',mNum),hint(track==='XFER'?tt.itemGuide:ITEM_NUMBER_GUIDE));
   const books=recentBooks(seenCards),chips=books.length?add(el('div',null,'buttons study-book-chips'),...books.map(name=>button(name,()=>{mBook.value=name;},'secondary study-book-chip'))):null;
   const bookRef=add(el('div',null,'study-ref-book'),field('책 이름',mBook),chips,field('쪽',mPage),field('번호',mItem));
   const showRef=()=>{const on=mProv.value===BOOK_TAG;plainRef.hidden=on;bookRef.hidden=!on;};

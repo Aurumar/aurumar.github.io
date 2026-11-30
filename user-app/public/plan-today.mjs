@@ -8,8 +8,9 @@
 // 달성 분모 = 오늘까지의 계획: 오늘보다 뒤 날짜의 계획은 "계획 n개"만 보인다(아직 오지 않은 날의 계획으로 낮아 보이지 않게).
 import {lifeDefs,kstDate,shiftDay,hhmmFromIso,validateLifeData,SUBJECT_COLOR_KEYS,PLAN_BLOCKS,MAX_PLAN_TITLE} from './life-model.mjs';
 import {achieve,previewAchieve} from './life-achieve.mjs';
+export {engineLife};   // V24C2: 엔진 입력 투영(life-plan 짧은 사본) — widget-summary가 이 모듈에서 받는다(import 목록 고정 P4C-W10)
 import {timerElapsedMin,liveTick} from './study-stage.mjs';
-import {planOf,daySummary,copyPlan,savePlanDay,planErrorText,PLAN_NOTICE_TEXT,barsText,dateLabel,BLOCK_TEXT,BLOCK_HINT,SHOWN_BLOCKS,shownBlock,NO_SUBJECT_COLOR,blockOfIso,daySessions,linkPlan,readPlanMarks,writePlanMarks,itemStateText,oldTarget,NEW_ITEM_BRICKS,planItemEdited,PLAN_DONE_SYNC,planDoneSet} from './life-plan.mjs';
+import {planEngineLife as engineLife,planOf,daySummary,copyPlan,savePlanDay,planErrorText,PLAN_NOTICE_TEXT,barsText,dateLabel,BLOCK_TEXT,BLOCK_HINT,SHOWN_BLOCKS,shownBlock,NO_SUBJECT_COLOR,blockOfIso,daySessions,linkPlan,readPlanMarks,writePlanMarks,itemStateText,oldTarget,NEW_ITEM_BRICKS,planItemEdited,PLAN_DONE_SYNC,planDoneSet} from './life-plan.mjs';
 
 // V6F: 화면에는 약자(M·L·D·N / M·A·E·N)를 쓰지 않고 한글 시간대만. 저장값은 M·A·E·N 그대로.
 // V7B: 화면 시간대는 오전·오후·저녁 3개. 옛 밤(N) 줄은 저녁으로 보인다(life-plan shownBlock).
@@ -48,7 +49,7 @@ export const focusWhy=({isToday,timer,sub,state,doing=false})=>!isToday?null:sta
 // planned·achieved·rate(벽돌 기준)는 위젯 숫자 파일이 그대로 읽는다(화면 머리줄은 줄 수 기준).
 export function todayPlanModel({life=null,study=null,date,today,timer=null,draft=null,marks=null}){
   const defs=lifeDefs(life),subjects=new Map(defs.subjects.map(s=>[s.id,s])),isToday=date===today,future=date>today;
-  const ach=draft&&isToday?previewAchieve({life,study,today,studyCard:draft}):achieve({life,study,today});
+  const ach=draft&&isToday?previewAchieve({life:engineLife(life,today),study,today,studyCard:draft}):achieve({life:engineLife(life,today),study,today});
   const sum=daySummary(life,ach,date),link=linkPlan(sum.items,daySessions(study,date,isToday?draft:null),marks??{});
   const byId=isToday&&timer&&typeof timer.itemId==='string'&&sum.items.some(x=>x.id===timer.itemId)?timer.itemId:null;
   const bySubject=isToday&&timer&&!byId?sum.items.find(x=>x.subjectId===timer.subjectId&&link.rows.get(x.id).state!=='DONE')?.id??null:null;

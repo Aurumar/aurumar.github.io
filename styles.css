@@ -1608,6 +1608,34 @@ button.lb-season-card-go{flex:none;min-height:44px;padding:0 12px;font-size:13px
 .lb-play-level .today-char-tag,.lb-play-level .today-char-life,.lb-play-level .today-char-more{display:none}
 .hc-prog-cap{margin:2px 0 0;font-size:12px;font-weight:700;color:var(--lb-ink-3)}
 @media(prefers-reduced-motion:reduce){.lb-play-lv.up,.lb-play-num.up,.lb-play-lvup{animation:none!important}}
+/* ===== 16-7-1. V24E 깜짝 2개(통제탑 2026-11-30, 설계 V24A DESIGN 5-2): "기차는 간다" 역 막대(track-ui trainNode) · 관문 알약 뒤집기(uni-board ub-flip). 토큰만(새 색 값 0) · 글자 12px 이상 · nowrap 없음 ·
+   움직임 = 바뀐 순간 한 번 0.45초(transform·opacity만), 움직임 줄이기면 자리·글만. 역 막대 자리 = PC 레일(1001 이상) · Fold 오른쪽 열 · 시즌 시트 · 일요일 마감 시트 → 폰 오늘 첫 화면 높이 변화 0. 움직임이 있는 절이라 17절 앞(16-x)에 둔다. ===== */
+.tu-train{margin:6px 0 2px;padding:0 4px 0 10px;word-break:keep-all}
+.tu-train-line{position:relative;height:14px;margin:0 6px}
+.tu-train-line::before{content:"";position:absolute;left:0;right:0;top:6px;height:2px;border-radius:1px;background:var(--lb-line)}
+.tu-train-st{position:absolute;top:3px;width:8px;height:8px;border-radius:50%;background:var(--lb-surface-solid);box-shadow:inset 0 0 0 2px var(--lb-ink-3)}
+.tu-train-st-a{left:-4px}
+.tu-train-st-b{right:-4px}
+.tu-train-car{position:absolute;top:2px;left:0;width:14px;height:10px;margin-left:-7px;border-radius:3px;background:var(--lb-ink-1)}
+.tu-train-p1 .tu-train-car{left:14.28%}
+.tu-train-p2 .tu-train-car{left:28.57%}
+.tu-train-p3 .tu-train-car{left:42.85%}
+.tu-train-p4 .tu-train-car{left:57.14%}
+.tu-train-p5 .tu-train-car{left:71.42%}
+.tu-train-p6 .tu-train-car{left:85.71%}
+.tu-train-p7 .tu-train-car{left:100%}
+.tu-train-t{margin:2px 0 0;font-size:12px;font-weight:700;line-height:1.35;color:var(--lb-ink-3)}
+.tu-train-moved .tu-train-car{animation:tu-train-go .45s ease-out}
+@keyframes tu-train-go{from{transform:translateX(-18px);opacity:.35}to{transform:none;opacity:1}}
+.tu-train-rail{display:none}
+@media(min-width:1001px){.rail .tu-train-rail{display:block}#play-side>.tu-train-side{display:none}}
+.lb-play-dlg .tu-train-season,.lb-play-dlg .tu-train-settle{margin:0 0 8px}
+/* 여정 점검 흠(V24P 8절 "폰 360 문서 788"): 원인 = PC 앱 전용 [저장 후 종료] 줄(56-1, 좁은 폭 = 칩 줄 아래)의 위 여백 8 + 줄 간격 8. 폰·Fold에는 이 줄이 없다(780 그대로).
+   좁은 PC 창은 줄 간격(8)만 두면 퀘스트 3줄일 때 내용 바닥 708 + main 72 = 780 = 스크롤 0. 아이디 규칙이라 56-1(뒤 절)의 margin:8px 0 0보다 이김. 2열(#play-side 안)은 그대로. */
+#play-today>.lb-play-saveexit-row{margin-top:0}
+.ub-tag.ub-flip{animation:ub-flip .45s ease-out}
+@keyframes ub-flip{from{transform:perspective(400px) rotateX(90deg);opacity:.2}to{transform:none;opacity:1}}
+@media(prefers-reduced-motion:reduce){.tu-train-car,.ub-tag.ub-flip{animation:none!important;transition:none!important}}
 /* ===== 16-8. V22G 남은 흠 마무리: 쟁반 위험 칸 짧은 글(G1) · 히어로 떠오름 자리(G2). 토큰만(새 색 0) · 글자 12px 이상 · 새 움직임 0(16-1 떠오름 그대로). ===== */
 /* G1: data-short가 있으면 보이는 글 = 짧은 글(::after). 긴 문장 <b>는 화면에서만 숨김(단추 aria-label·title·DOM 글 = 긴 문장 그대로). 띠가 없을 때의 큰 위험 줄은 그대로 */
 .lb-tray-t[data-short] b{display:none}
@@ -4190,6 +4218,113 @@ button.lb-play-saveexit{min-height:44px;padding:0 14px;font-size:14px}
 .lb-play-money-hint{margin:6px 0 0;font-size:13px;color:var(--lb-ink-3);overflow-wrap:anywhere}
 .plan-today-line .plan-ipo-switch{margin-left:8px}
 .calendar-toolbar .cal-ipo-switch{min-height:44px}
+/* ===== 56-2. V24C 길 화면 · 좌우명 · 길 고르기 (track-ui.mjs, 통제탑 2026-11-30, 시안 V24A mock/v24a.css): 좌우명 = 잉크 굵은 글자 + 왼쪽 얇은 금 선(--lb-metal-line), 넓은 금 면 0, 낱말 중간 꺾임 0(keep-all · balance).
+   자리: PC 1001 이상 = 레일 상표 아래 · Fold 2열(840~1000) = 오른쪽 열 맨 위 한 칸 · 폰 = 잠금 해제 카드 · 아침 수락 · 마감 정산 시트 머리(폰 오늘 첫 화면 0). 설정 길 · 좌우명 칸 · 길 고르기 시트 · 편입 메인 퀘스트 카드.
+   토큰만(새 색 값 0, 금 · 빨강 경고 토큰 0 = 45절부터 끝까지 규칙), 움직임 · nowrap 없음, 글자 12px 이상, 누르는 곳 44px 이상. 알약 뜻은 글자로(잠정 · 확정 · 준비 · 오늘).
+   통제탑 메모(2026-11-30 04:20): 시트 머리 [닫기](ui-kit .lb-sheet-head 단추) 폭 >600에서 60×43 → 44(모든 시트 공통 1px, ≤600은 57절이 이미 44) · 편입 길 계획 보기 칩 줄([대학]이 있을 때만) 40 → 44(수능 길 계획 탭은 그대로). ===== */
+.tu-motto{border-left:3px solid var(--lb-metal-line);padding:2px 0 2px 10px;color:var(--lb-ink-1);font-size:14px;font-weight:700;line-height:1.5;word-break:keep-all;overflow-wrap:anywhere;text-wrap:balance;min-width:0}
+.tu-motto p{margin:0}
+.tu-motto-rail{display:none;margin:22px 2px 0;font-size:13px}
+@media(min-width:1001px){.rail .tu-motto-rail{display:block}}
+.tu-motto-side{background:var(--lb-surface-solid);border:1px solid var(--lb-line);border-left:3px solid var(--lb-metal-line);border-radius:var(--lb-r-3);padding:10px 14px;box-shadow:var(--lb-shadow-1)}
+@media(min-width:1001px){#play-side>.tu-motto-side{display:none}}
+.tu-motto-sheet{margin:0 0 10px;font-size:15px}
+@media(min-width:840px){.tu-motto-sheet{display:none}}
+@media(max-width:839px){.tu-has-motto>.tu-swap{display:none}}
+.tu-motto-unlock{margin:0 0 12px;font-size:15px}
+.tu-motto-pick{margin:0 0 4px;font-size:15px}
+.tu-motto-preview{margin:4px 0 6px}
+.tu-card{display:grid;gap:10px;min-width:0}
+.tu-card .panel-title{margin:0}
+.tu-seg{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+button.tu-opt{min-height:48px;font-size:16px;font-weight:700}
+button.tu-opt[aria-pressed="true"],button.tu-aux-go[aria-checked="true"]{background:var(--lb-surface-tint);border-color:var(--lb-metal-line);box-shadow:inset 0 0 0 1px var(--lb-metal-line)}
+.tu-now,.tu-mixed{margin:0;overflow-wrap:anywhere}
+.tu-row{display:flex;align-items:center;justify-content:space-between;gap:10px;min-width:0}
+.tu-row-l{font-weight:700;font-size:14px;min-width:0;overflow-wrap:anywhere}
+button.tu-aux-go{min-height:44px;min-width:72px;flex:none}
+.tu-dates{margin:0;display:grid;gap:4px}
+.tu-date{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:8px;align-items:center;min-height:32px}
+.tu-date dt{font-weight:700;font-size:14px;overflow-wrap:anywhere}
+.tu-date dd{margin:0;font-size:14px;font-variant-numeric:tabular-nums}
+.tu-pill{display:inline-block;font-size:12px;font-weight:700;line-height:1.4;padding:2px 8px;border-radius:var(--lb-r-full);border:1px solid var(--lb-warn-line);background:var(--lb-warn-bg);color:var(--lb-warn)}
+.tu-pill[data-tone="ok"],.tu-pill[data-tone="now"]{border-color:var(--lb-ok-line);background:var(--lb-ok-bg);color:var(--lb-ok)}
+.tu-btns button{min-height:44px}
+.tu-ask{display:grid;gap:8px;padding:10px;border:1px dashed var(--lb-line);border-radius:var(--lb-r-2)}
+.tu-ask p{margin:0;overflow-wrap:anywhere}
+.tu-keep{display:flex;flex-wrap:wrap;gap:6px}
+button.tu-keep-b{min-height:44px}
+button.tu-keep-b[aria-pressed="false"]{border-style:dashed;color:var(--lb-ink-3)}
+.tu-label{font-weight:700;font-size:14px}
+.tu-input{width:100%;min-height:44px;font-size:16px}
+.tu-err{margin:0}
+.tu-pick{display:grid;gap:10px}
+.tu-pick>p{margin:0}
+.tu-pick-list{display:grid;gap:8px}
+button.tu-pick-opt{display:flex;align-items:flex-start;gap:12px;text-align:left;min-height:64px;padding:12px 14px;border-radius:var(--lb-r-3);border:1px solid var(--lb-line);background:var(--lb-surface-solid);color:var(--lb-ink-1);width:100%}
+button.tu-pick-opt.on{border-color:var(--lb-metal-line);background:var(--lb-surface-tint);box-shadow:inset 0 0 0 1px var(--lb-metal-line)}
+.tu-radio{flex:none;width:20px;height:20px;border-radius:50%;border:2px solid var(--lb-ink-3);margin-top:2px}
+button.tu-pick-opt.on .tu-radio{border-color:var(--lb-metal-line);background:var(--lb-metal);box-shadow:inset 0 0 0 4px var(--lb-surface-solid)}
+.tu-pick-t{display:grid;gap:2px;min-width:0}
+.tu-pick-t b{font-size:16px;overflow-wrap:anywhere}
+.tu-pick-t .small{font-size:13px;color:var(--lb-ink-2);overflow-wrap:anywhere}
+.tu-xfer-card .lb-season-sub dd{overflow-wrap:anywhere}
+button.tu-board-go{width:100%;min-height:44px;margin-top:8px;text-align:left;padding:0 14px}
+.tu-aux{margin:8px 0 0;font-size:13px;color:var(--lb-ink-3)}
+.tu-uni{margin-top:10px;min-width:0}
+.tu-ask button{min-height:44px}
+.plan-views:has([data-view="UNI"]) .lb-chip{min-height:44px}
+.lb-sheet-head button{min-height:44px}
+/* ===== 56-3. V24D 지원 대학 보드 (uni-board.mjs, 계획 탭 '대학' 보기, 통제탑 2026-11-30, 시안 V24A mock/v24a.css 보드 절): 머리 알약 3개 · 동기화 줄 · 내 값 · 학교 줄(넓은 폭 ≥1001 = 표, 그 밖 = 카드) · 내 준비 알약 · 시트.
+   토큰만(새 색 값 0, 금 · 빨강 경고 토큰 0 = 45절부터 끝까지 규칙), 움직임 · nowrap 없음, 글자 12px 이상, 누르는 곳 44px 이상. 알약 뜻은 색만으로 전하지 않는다(✓ · ✕ · ? · 불가 글자, 안 됨 = 점선 테, 값 없음 = 점 테). ===== */
+.ub-board{display:grid;gap:10px;min-width:0}
+.ub-head .ub-title{margin:0 0 4px;font-size:20px;overflow-wrap:anywhere}
+.ub-src,.ub-ready{display:flex;flex-wrap:wrap;gap:6px;min-width:0}
+.ub-tag{display:inline-block;max-width:100%;font-size:12px;font-weight:700;line-height:1.5;padding:1px 8px;border-radius:var(--lb-r-1);border:1px solid var(--lb-line);color:var(--lb-ink-2);background:var(--lb-surface-solid);overflow-wrap:anywhere}
+.ub-tag[data-tone="ok"]{border-color:var(--lb-ok-line);color:var(--lb-ok);background:var(--lb-ok-bg)}
+.ub-tag[data-tone="warn"]{border-color:var(--lb-warn-line);color:var(--lb-warn);background:var(--lb-warn-bg)}
+.ub-tag[data-tone="bad"]{border:1px dashed var(--lb-warn);color:var(--lb-warn);background:var(--lb-warn-bg)}
+.ub-tag[data-tone="unknown"]{border:1px dotted var(--lb-ink-4);color:var(--lb-ink-3)}
+.ub-sync{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.ub-sync button,.ub-btns button,.ub-foot button,.ub-seg button,.ub-checks button{min-height:44px;padding:0 14px;font-size:14px}
+.ub-sync-ask{flex-basis:100%;display:grid;gap:4px}
+.ub-sync-ask p{margin:0;overflow-wrap:anywhere}
+.ub-mine{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:6px;margin:0}
+.ub-mine-cell{background:var(--lb-surface-solid);border:1px solid var(--lb-line);border-radius:var(--lb-r-1);padding:6px 10px;min-width:0}
+.ub-mine dt{font-size:12px;color:var(--lb-ink-3);font-weight:600}
+.ub-mine dd{margin:0;font-size:15px;font-weight:700;overflow-wrap:anywhere}
+.ub-btns{display:flex;flex-wrap:wrap;gap:8px}
+.ub-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:10px}
+.ub-school{background:var(--lb-surface-solid);border:1px solid var(--lb-line);border-radius:var(--lb-r-2);padding:10px 12px;display:grid;gap:4px;min-width:0}
+.ub-school-h{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:4px 8px}
+.ub-school-h b{font-size:16px}
+.ub-school-h span{font-size:12px;color:var(--lb-ink-3);font-weight:600}
+.ub-school p{margin:0;font-size:13px;color:var(--lb-ink-2);word-break:keep-all;overflow-wrap:anywhere}
+.ub-school p em{font-style:normal;color:var(--lb-ink-3);font-weight:600;margin-right:4px}
+.ub-note{margin:4px 0 0;font-size:13px;color:var(--lb-ink-2);white-space:pre-line;overflow-wrap:anywhere;border-left:2px solid var(--lb-line);padding-left:8px}
+.ub-dim{opacity:.72}
+.ub-table{width:100%;table-layout:fixed;border-collapse:separate;border-spacing:0;font-size:13px;background:var(--lb-surface-solid);border:1px solid var(--lb-line);border-radius:var(--lb-r-2)}
+.ub-table th{font-size:12px;color:var(--lb-ink-3);text-align:left;font-weight:700;padding:8px 10px;border-bottom:1px solid var(--lb-line);background:var(--lb-surface-tint)}
+.ub-table th:nth-child(1){width:13%}.ub-table th:nth-child(2){width:9%}.ub-table th:nth-child(3){width:24%}.ub-table th:nth-child(4){width:15%}.ub-table th:nth-child(5){width:14%}.ub-table th:nth-child(7){width:86px}
+.ub-table td{padding:8px 10px;border-bottom:1px solid var(--lb-line);vertical-align:top;word-break:keep-all;overflow-wrap:anywhere;color:var(--lb-ink-2)}
+.ub-table td b{color:var(--lb-ink-1);font-size:14px;display:block}
+.ub-table td small{font-size:12px;color:var(--lb-ink-3)}
+.ub-table td .ub-ready{gap:4px}
+.ub-table td button{min-height:44px;min-width:44px;font-size:13px;padding:0 10px}
+.ub-foot{display:flex;flex-wrap:wrap;gap:8px}
+.ub-foot-note{margin:0;overflow-wrap:anywhere}
+.ub-sheet{display:grid;gap:8px;min-width:0}
+.ub-sheet p{margin:0;overflow-wrap:anywhere}
+.ub-label{font-size:14px;font-weight:700;color:var(--lb-ink-1)}
+.ub-input{width:100%;min-height:44px;font-size:15px;box-sizing:border-box}
+textarea.ub-input{min-height:88px}
+.ub-err{margin:0;font-size:13px;font-weight:700;color:var(--lb-warn)}
+.ub-seg,.ub-checks{display:flex;flex-wrap:wrap;gap:6px}
+.ub-checks .ub-label{flex-basis:100%;margin:4px 0 0}
+.ub-seg button[aria-checked="true"],.ub-checks button[aria-pressed="true"]{border-width:2px;font-weight:800}
+.ub-sched{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;margin:4px 0;font-size:14px}
+.ub-sched dt{color:var(--lb-ink-3);font-weight:600}
+.ub-sched dd{margin:0}
 /* ===== 57. V19D 전체 점검 (통제탑 2026-11-23): 폰·폴드(≤600) 글자 12px 이상 · 누르는 곳 40px 이상. 앞 절 규칙은 그대로 두고 이 절에서만 덮는다(같은 선택자 세기 이상, 뒤에 와서 이김).
    색 값·새 토큰 0, 움직임·nowrap 없음. 표·달력 칸처럼 7칸이 한 줄에 들어가야 하는 격자(달력 날짜·성취표 칸)는 폭을 늘리지 않는다(보고서 "남긴 것") ===== */
 @media(max-width:600px){

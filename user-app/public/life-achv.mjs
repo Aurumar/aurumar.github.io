@@ -2,6 +2,7 @@
 // 조건은 현재 목표값·습관 수에 기대지 않고 고정 상수와 습관 id만 쓴다. 벽돌 수는 실제 벽돌만 센다(보너스 ✦·일기 작은 벽돌 제외). 기록을 고쳐 조건이 깨지면 업적도 풀린다.
 // 등급 업적 2개(grade-up·grade-1)와 칭호 40번은 모의고사 결과(EXAM_RESULT)의 등급으로 열린다(FIX46C, D46 6.3). phase 칸은 남겨 두며 지금은 모두 1이다.
 import {entryDone,lifeDefs,dateKeyOK,dayNumber,shiftDay,kstDate} from './life-model.mjs';
+import {trackOf,mainTarget} from './track-model.mjs';   // V24B: D-100 업적의 목표 시험(길에 따라)
 
 const a=(id,group,name,target,o={})=>Object.freeze({id,group,name,target,hidden:false,phase:1,...o});
 const EXAM_SUBJECTS=Object.freeze(['kor','math','eng','hist','soc','sci']),ALL_SUBJECTS=Object.freeze([...EXAM_SUBJECTS,'bio']);
@@ -54,7 +55,8 @@ export function achievements(ach,{life=null,money=null}={}){
   const brickRows=[1,100,1000,3000,6000].map(n=>rows.get('brick-'+n)),streakRows=[7,30,100,365].map(n=>rows.get('streak-'+n));
   const defs=lifeDefs(life),byId=new Map(defs.habits.map(h=>[h.id,h])),cards=new Map((life?.days??[]).map(d=>[d.date,d.data]));
   const exams=defs.exams?.items??[],eves=new Set(exams.map(x=>shiftDay(x.date,-1)));
-  const csat=exams.find(x=>x.id==='e-csat')??exams.find(x=>x.name.includes('수능'))??null,d100=csat?shiftDay(csat.date,-CSAT_DAY_OFFSET):null;
+  const xfer=trackOf(defs.subjects)==='XFER';   // V24B: 편입 길이면 D-100 = 편입 필기(mainTarget) 기준, 수능 길은 아래 규칙 그대로
+  const csat=xfer?mainTarget(defs.exams,'XFER'):exams.find(x=>x.id==='e-csat')??exams.find(x=>x.name.includes('수능'))??null,d100=csat?shiftDay(csat.date,-CSAT_DAY_OFFSET):null;
   const subject=new Map(ALL_SUBJECTS.map(s=>[s,{row:rows.get('sub-'+s),bricks:0}]));
   let bricks=0,gold=0,gems=0,bridged=0,bridgeDays=0,dawn=0,sun=0,sleep=0,nolate=0,workout=0,cells10=0,rest=0,lastRecord=null,diaries=0,reviews=0;
   const diaryRows=[3,7,30,100,365].map(n=>rows.get('diary-'+n));

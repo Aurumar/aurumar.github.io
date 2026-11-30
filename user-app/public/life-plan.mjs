@@ -94,15 +94,56 @@ export const shiftMonth=(ym,d)=>{const t=new Date(Date.UTC(Number(ym.slice(0,4))
 const byDate=(a,b)=>a.date<b.date?-1:a.date>b.date?1:a.id<b.id?-1:a.id>b.id?1:0;
 
 // ---------- 시험·남은 시간 (A4·A5) ----------
+// ---- V24B 길(편입/수능): 이 모듈은 import 목록이 고정이라(B43-4b) track-model.mjs와 같은 규칙을 여기 짧게 둔다(같음 = 시험 track-model B-T9). ----
+// 편입 일정 = EXAM_SCHEDULE의 id 't-'(보스)·'tx-'(일정) 항목. 넘어온 일정이 전부 편입 항목이면 편입 일정(앱이 그 길 일정만 넘긴다), 그 밖은 지금 그대로.
+const XFER_EXAM_ID=/^tx?-/,XFER_MAIN_ID='t-written',CSAT_ONLY_IDS=Object.freeze(['kor','math','eng','hist','soc','sci']);
+export const examTrackOf=exams=>{const items=exams?.items??[];return items.length>0&&items.every(x=>XFER_EXAM_ID.test(String(x?.id??'')))?'XFER':'CSAT';};
+// 과목 숨김 상태 → 길(편입 과목 'x-' 보임 + 수능 전용 과목 전부 숨김 = 편입) · 그 길 일정(수능 금고 = 같은 객체).
+export const planTrackOf=subjects=>{const shown=(subjects??[]).filter(s=>s&&!s.hidden);return shown.some(s=>String(s.id).startsWith('x-'))&&!shown.some(s=>CSAT_ONLY_IDS.includes(s.id))?'XFER':'CSAT';};
+export function planExamsOf(exams,track){
+  const items=exams?.items??[],keep=items.filter(x=>XFER_EXAM_ID.test(String(x?.id??''))===(track==='XFER'));
+  return !exams||keep.length===items.length?exams:{...exams,items:keep};
+}
+// V24C2: 엔진 입력 투영 = track-model engineLife 짧은 사본(같음 = 시험 v24c2 E7). 그 길 보스(tx- 뺌) + 다른 길 보스 중 날짜 ≤ 오늘 + 7일(life-achieve EXAM_REVIEW_DAYS). 기억 칸은 track-model과 함께 쓴다.
+export function planEngineLife(life,today){
+  if(!life||typeof life!=='object')return life??null;
+  const memo=globalThis[Symbol.for('lifebrick.engineLife.v1')]??=new WeakMap();
+  let m=memo.get(life);if(!m){let track='CSAT';try{track=planTrackOf(lifeDefs(life).subjects);}catch{}memo.set(life,m={track,days:new Map()});}
+  if(m.days.has(today))return m.days.get(today);
+  const data=lifeDefs(life).exams,items=data?.items??[],lim=dateKeyOK(today)?shiftDay(today,7):null;
+  const keep=data?items.filter(x=>{const id=typeof x?.id==='string'?x.id:'';return !id.startsWith('tx-')&&((m.track==='XFER')===XFER_EXAM_ID.test(id)||lim!==null&&typeof x.date==='string'&&x.date<=lim);}):items;
+  const r=!data||keep.length===items.length?life:{...life,exams:{...(life.exams??{}),data:{...data,items:keep}}};
+  if(m.days.size>=16)m.days.delete(m.days.keys().next().value);
+  m.days.set(today,r);return r;
+}
+// 편입 시즌(설계 3-1): 경계 = 공인영어 목표 − 150일 · 공인영어 목표 · 요강·원서 · 편입 필기 · 면접(경계 날은 앞 시즌), 그 뒤 = 발표 기다리는 중. 경계 항목이 없으면 그 시즌을 건너뛴다.
+export const XFER_PHASE_NAMES=Object.freeze(['기초 개념','심화','기출·실전','원서·필기','면접','발표 기다리는 중']);
+const XFER_BOUNDS=Object.freeze([['tx-eng',-150],['tx-eng',0],['tx-apply',0],[XFER_MAIN_ID,0],['tx-intv',0]]);
+const xferBounds=exams=>XFER_BOUNDS.map(([id,off])=>{const d=(exams?.items??[]).find(x=>x.id===id&&dateKeyOK(x.date))?.date;return d?shiftDay(d,off):null;});
+export function xferPhaseOf(exams,date,week=false){
+  const b=xferBounds(exams);
+  for(let i=0;i<b.length;i++)if(b[i]&&(week?date<=mondayOf(b[i]):date<=b[i]))return i;
+  return b.length;
+}
+const xferPhaseStarts=exams=>[...new Set(xferBounds(exams).filter(Boolean).map(d=>shiftDay(d,1)))].sort();
+// 시기 이름표(수능 = PHASES, 편입 일정 = 편입 시즌). 화면이 시기 번호를 이름으로 바꿀 때 쓴다.
+export const phaseNamesOf=exams=>examTrackOf(exams)==='XFER'?XFER_PHASE_NAMES:PHASES;
+// 'CSAT' 보기 칩 글(보기 값은 그대로).
+const FAR_VIEW_TEXT=Object.freeze({CSAT:'수능까지',XFER:'편입까지'});
+
 // 목표 시험 = 수능: id가 e-csat이거나 이름이 수능인 항목, 없으면 가장 늦은 날짜.
+// V24B: 편입 일정만 넘어오면 목표 = 편입 필기(t-written), 없으면 가장 늦은 t- 보스. 그 밖은 위 규칙 그대로.
 export function csatTarget(exams){
   const items=[...(exams?.items??[])].sort(byDate);
+  if(examTrackOf(exams)==='XFER')return items.find(x=>x.id===XFER_MAIN_ID)??items.filter(x=>x.id.startsWith('t-')).at(-1)??null;
   return items.find(x=>x.id==='e-csat')??items.find(x=>x.name==='수능')??items[items.length-1]??null;
 }
 // V12C-6 (소유자 2026-11-16 "최종 시험 이름 = 2028 수능"): 저장된 이름이 정확히 "수능"이면 화면·위젯에는 "시행 연도 + 1 수능"(2027-11-18 → "2028 수능", 2028학년도)으로 보인다.
 // 기록 값은 바꾸지 않는다(이름 칸 그대로, r81 앱은 예전처럼 "수능"). 사람이 다른 이름(연도를 넣은 이름 등)으로 바꿨으면 그 이름 그대로.
+// V24B: 편입 필기(t-written, 이름이 기본값 "편입 필기") = "필기 날짜의 해 편입"(2028-01-10 → "2028 편입").
 export function examDisplayName(x){
   const n=String(x?.name??'');
+  if(x?.id===XFER_MAIN_ID&&n.trim()==='편입 필기'&&typeof x?.date==='string'&&dateKeyOK(x.date))return Number(x.date.slice(0,4))+' 편입';
   return n.trim()==='수능'&&typeof x?.date==='string'&&dateKeyOK(x.date)?(Number(x.date.slice(0,4))+1)+' 수능':n;
 }
 // state: NONE(시험 일정 없음) / BEFORE / DAY(수능 당일) / AFTER(수능 지남).
@@ -124,6 +165,7 @@ export const percentText=p=>p===null?'-':p.toFixed(1)+'%';
 export const hourShareText=hours=>Number.isSafeInteger(hours)&&hours>0?'1 / '+hours.toLocaleString('ko-KR')+'시간':'-';
 // 시기 구분: 수능을 뺀 시험들(3평·6평·하반기 모평)의 주를 경계로, 그 시험 주까지는 앞 단계, 그다음 주부터 다음 단계(0 기본기 · 1 실력 · 2 실전 · 3 파이널).
 export function phaseOfWeek(exams,monday){
+  if(examTrackOf(exams)==='XFER')return xferPhaseOf(exams,monday,true);   // V24B: 편입 일정 = 일정 날짜 경계 시즌(0~4, 5 = 발표 기다리는 중)
   const target=csatTarget(exams),marks=(exams?.items??[]).filter(x=>x!==target&&x.id!==target?.id).map(x=>mondayOf(x.date));
   return Math.min(3,marks.filter(m=>m<monday).length);
 }
@@ -460,8 +502,8 @@ function tag(h,subjects,id,{dashed=false}={}){
   n.dataset.subjectId=id;n.append(dot,h.el('span',s.name+(s.bridge?' · 징검다리':'')));return n;
 }
 // 칩 4개. '오늘'은 날짜도 오늘로 되돌린다. '월'은 기본 보기(FIX75 H74-4: '달력' 진입이 세운 날짜 달력 monthDates를 끈다 · V10D-1: 기본 = 계획 달력, 과목 표 monthTable도 끈다). '연간 계획'(옛 '멀리')은 마지막에 본 먼 보기(없으면 연)로 가고, 고른 동안 아래에 연·수능까지 칩 줄을 연다.
-function viewChips(h,ctx,st,today){
-  const far=FAR_VIEWS.includes(st.view),rows=[];
+function viewChips(h,ctx,st,today,track='CSAT'){
+  const far=FAR_VIEWS.includes(st.view),rows=[],farText=FAR_VIEW_TEXT[track]??FAR_VIEW_TEXT.CSAT;   // V24B: 'CSAT' 보기 칩 글 = 수능까지 / 편입까지(보기 값 CSAT 그대로)
   const line=(list,label,cls)=>{
     const row=h.el('div',null,cls);row.setAttribute('role','toolbar');row.setAttribute('aria-label',label);
     for(const [key,text] of list){
@@ -473,7 +515,7 @@ function viewChips(h,ctx,st,today){
     rows.push(row);
   };
   line(VIEW_CHIPS,'계획 보기','plan-views');
-  if(far)line(VIEWS.filter(([k])=>FAR_VIEWS.includes(k)),'연간 계획 보기','plan-views plan-far');
+  if(far)line(VIEWS.filter(([k])=>FAR_VIEWS.includes(k)).map(([k,t])=>[k,k==='CSAT'?farText:t]),'연간 계획 보기','plan-views plan-far');
   return rows;
 }
 // 머리 시험 카드 4칸: 오늘 이후 시험을 앞에서부터 4개(모자라면 지난 시험으로 채움). 가장 가까운 시험은 강조, 수능은 금빛, 지난 시험은 "끝".
@@ -1206,7 +1248,7 @@ export function renderHomeCal(root,ctx,st){
     // 달력 펼치기: 계획 탭 날짜 달력(dateGrid)과 같은 칸·같은 코드, 월요일 시작, 앞뒤 달 흐린 날짜. 칸을 누르면 그 날짜 목록.
     if(st.open){
       const ym=ymOf(),moveMonth=n=>{const m=shiftMonth(ym,n);if(!/^\d{4}-\d{2}$/.test(m))return;st.month=m;rerender();};
-      const monthCal=readCal({mode:'MONTH',date:ym+'-01'}),data={life,study,ach:achieve({life,study,today}),today,exams:defs.exams,subjects};
+      const monthCal=readCal({mode:'MONTH',date:ym+'-01'}),data={life,study,ach:achieve({life:planEngineLife(life,today),study,today}),today,exams:defs.exams,subjects};
       // 달 머리 "2026년 11월"은 누르면 연간 달력(V8W1-4). 칸·◀▶는 계획 탭 navRow와 같은 클래스.
       const label=button(ym.slice(0,4)+'년 '+Number(ym.slice(5,7))+'월',openYear,'secondary plan-nav-label hc-ym');label.setAttribute('aria-label',ym.slice(0,4)+'년 '+Number(ym.slice(5,7))+'월 · '+HOME_CAL_TEXT.yearOpen);
       add(out,add(el('div',null,'hc-month'),add(el('div',null,'plan-nav'),button('◀',()=>moveMonth(-1),'secondary'),label,button('▶',()=>moveMonth(1),'secondary')),...dateGrid(h,{...ctx,planCal:{events:monthCal?.events??[],failed:Boolean(monthCal?.failed),outer}},st,data,ym,{pick,selected:date,tail:true,weeks:true})));
@@ -1298,7 +1340,8 @@ export function roadmapModel(data,start,storage=null,draft=null){
   }
   const n=Math.max(1,weeks.length),segments=[];
   for(const w of weeks){const s=segments.at(-1);if(s&&s.phase===w.phase)s.to=w.index;else segments.push({phase:w.phase,from:w.index,to:w.index});}
-  for(const s of segments){s.x0=s.from/n;s.x1=(s.to+1)/n;s.name=PHASES[s.phase];s.past=weeks[s.to].state==='PAST';}
+  const names=phaseNamesOf(exams);   // V24B: 편입 일정이면 편입 시즌 이름
+  for(const s of segments){s.x0=s.from/n;s.x1=(s.to+1)/n;s.name=names[s.phase];s.past=weeks[s.to].state==='PAST';}
   const items=[...(exams?.items??[])].sort(byDate),flags=[];
   for(const x of items){const w=weeks.find(v=>x.date>=v.monday&&x.date<=v.end);if(w)flags.push({id:x.id,name:examDisplayName(x).replace(/\(.*\)/,''),date:x.date,week:w.monday,at:(w.index+0.5)/n,csat:target!==null&&x.id===target.id,past:x.date<today,dDay:dDay(today,x.date)});}
   const end=months.at(-1).ym;
@@ -1339,7 +1382,7 @@ function roadFlagSvg(h,m){
 }
 function yearView(h,ctx,st,data){
   const {el,add,button,svg}=h,{today,life,study}=data,home=roadStart(data.exams,today),start=typeof st.year==='string'&&/^\d{4}-(0[1-9]|1[0-2])$/.test(st.year)?st.year:home;
-  const storage=ctx.storage??null,draft=studyDraftOf(ctx,today),m=roadmapModel(data,start,storage,draft),pick=roadPickOf(st,m);
+  const storage=ctx.storage??null,draft=studyDraftOf(ctx,today),m=roadmapModel(data,start,storage,draft),pick=roadPickOf(st,m),names=phaseNamesOf(data.exams);
   const out=el('section',null,'plan-card plan-year plan-road');out.dataset.start=m.start;
   const move=(ym,picked=true)=>{choosePlanDate(st,'year',ym,picked);st.roadPick=null;void ctx.rerender();};
   add(out,navRow(h,roadLabel(m),()=>move(shiftMonth(start,-12)),()=>move(shiftMonth(start,12)),()=>move(home,false),'이번 사이클',start===home));
@@ -1355,7 +1398,7 @@ function yearView(h,ctx,st,data){
     for(const w of mo.weeks){
       const on=w.monday===pick,b=button(null,()=>{st.roadPick=w.monday;void ctx.rerender();},'rm-week ph'+w.phase+(w.state==='NOW'?' now':'')+(w.exams.length?' exam':'')+(on?' selected':''));
       b.dataset.week=w.monday;b.dataset.navOnly='1';b.setAttribute('aria-pressed',String(on));if(w.state==='PAST')b.setAttribute('data-past','');if(w.state==='NOW')b.setAttribute('aria-current','true');
-      b.setAttribute('aria-label',mo.year+'년 '+w.name+' '+short(w.monday)+'~'+short(w.end)+' · '+PHASES[w.phase]+(w.value?' · 벽돌 '+barsText(w.value):'')+(w.plans?' · 계획 '+w.plans+'개':'')+(w.exams.length?' · '+w.exams.join(', '):''));
+      b.setAttribute('aria-label',mo.year+'년 '+w.name+' '+short(w.monday)+'~'+short(w.end)+' · '+names[w.phase]+(w.value?' · 벽돌 '+barsText(w.value):'')+(w.plans?' · 계획 '+w.plans+'개':'')+(w.exams.length?' · '+w.exams.join(', '):''));
       const bar=svg('svg',{class:'rm-wk-bar',viewBox:'0 0 10 4',preserveAspectRatio:'none','aria-hidden':'true'});bar.append(svg('rect',{class:'rm-wk-bar-bg',x:0,y:0,width:10,height:4}));if(w.ratio>0)bar.append(svg('rect',{class:'plan-year-fill rm-wk-fill',x:0,y:0,width:10*w.ratio,height:4}));
       add(b,el('span',String(w.n),'rm-wk-n'),w.plans?el('span','●','rm-wk-plan'):el('span',' ','rm-wk-plan none'),bar);
       cells.append(b);
@@ -1373,7 +1416,7 @@ function yearView(h,ctx,st,data){
     const box=el('section',null,'rm-detail');box.dataset.week=w.monday;box.setAttribute('aria-label',w.name+' 계획');
     const days=weekPlanDays(life,study,w.monday,today,{storage,draft}),total=days.reduce((n,d)=>n+d.rows.length,0),done=days.reduce((n,d)=>n+(d.future?0:d.done),0),upto=days.reduce((n,d)=>n+(d.future?0:d.total),0);
     add(box,el('h3',w.name+' · '+weekSpanLabel(w.monday)+(w.state==='NOW'?' · 이번 주':''),'rm-detail-title'),
-      el('p',[PHASES[w.phase],w.exams.length?'★'+w.exams.join(', '):null,total?'계획 '+total+'개'+(upto?' · '+upto+'개 중 '+done+'개 달성':''):'이 주 계획 없음',w.value?'벽돌 '+barsText(w.value):null].filter(Boolean).join(' · '),'plan-sum rm-detail-sum'));
+      el('p',[names[w.phase],w.exams.length?'★'+w.exams.join(', '):null,total?'계획 '+total+'개'+(upto?' · '+upto+'개 중 '+done+'개 달성':''):'이 주 계획 없음',w.value?'벽돌 '+barsText(w.value):null].filter(Boolean).join(' · '),'plan-sum rm-detail-sum'));
     const list=el('div',null,'rm-days');
     for(const d of days){
       const line=el('div',null,'rm-day'+(d.date===today?' today':''));line.dataset.date=d.date;if(d.date<today)line.setAttribute('data-past','');
@@ -1424,8 +1467,8 @@ export function csatPlanModel(exams,today,ach){
   let start=first&&first<today?first:today;if(start<floor)start=floor<today?floor:today;   // V11B L-04: 수능이 160주보다 멀면 바닥이 미래 → 시작 = 오늘(시작이 오늘보다 늦지 않게)
   const total=Math.max(1,dDay(start,end)),passed=Math.min(total,Math.max(0,dDay(start,today))),at=d=>Math.min(1,Math.max(0,dDay(start,d)/total));
   const marks=[...(exams?.items??[])].filter(x=>x.id!==target.id&&x.date<end).sort(byDate);
-  const phaseAt=d=>Math.min(3,marks.filter(x=>x.date<=d).length);
-  const cuts=[start,...marks.map(x=>x.date).filter(d=>d>start),end].filter((d,i,a)=>a.indexOf(d)===i);
+  const xfer=examTrackOf(exams)==='XFER',phaseAt=d=>xfer?xferPhaseOf(exams,d):Math.min(3,marks.filter(x=>x.date<=d).length);   // V24B: 편입 = 일정 날짜 경계 시즌
+  const cuts=[start,...(xfer?xferPhaseStarts(exams).filter(d=>d<end):marks.map(x=>x.date)).filter(d=>d>start),end].filter((d,i,a)=>a.indexOf(d)===i);   // V24B: 편입 = 시즌 시작 날마다 자름
   const segments=cuts.slice(0,-1).map((from,k)=>({from,to:cuts[k+1],phase:phaseAt(from),x0:at(from),x1:at(cuts[k+1]),past:cuts[k+1]<=today}));
   const flags=[...marks.filter(x=>x.date>=start),target].map(x=>({id:x.id,name:examLabel(x),date:x.date,dDay:dDay(today,x.date),past:x.date<today,csat:x.id===target.id,at:at(x.date)}));
   const thisMonth=today.slice(0,7),lastMonth=end.slice(0,7),months=[];
@@ -1434,7 +1477,7 @@ export function csatPlanModel(exams,today,ach){
     for(let w=mondayOf(mFirst);w<=mLast;w=shiftDay(w,7))if(weekName(w).ym===ym){const we=shiftDay(w,6);weeks.push({monday:w,state:we<today?'PAST':w>today?'FUTURE':'NOW'});}
     months.push({ym,month:Number(ym.slice(5,7)),year:Number(ym.slice(0,4)),weeks,exams:(exams?.items??[]).filter(x=>x.date>=mFirst&&x.date<=mLast).sort(byDate).map(examLabel),state:ym===thisMonth?'NOW':'FUTURE',csat:ym===lastMonth});
   }
-  return {name:examLabel(target),date:end,dDay:c.dDay,start,total,passed,left:total-passed,pct:passed/total*100,today,todayAt:at(today),segments,flags,months};
+  return {name:examLabel(target),date:end,dDay:c.dDay,start,total,passed,left:total-passed,pct:passed/total*100,today,todayAt:at(today),segments,flags,months,...(xfer?{names:XFER_PHASE_NAMES}:{})};   // V24B: 편입이면 시기 이름표를 함께(수능 결과 모양 그대로)
 }
 // "수능까지 D-368 · 52주 4일"(한 주가 안 되면 주 없이), 당일은 "수능 D-DAY".
 export function csatHeroText(m){
@@ -1461,7 +1504,7 @@ function csatBarSvg(h,m){
     const r=svg('rect',{class:'pcs-seg ph'+g.phase,x:pct(a),y:top,width:pct(Math.max(0,g.x1-a)),height:H});r.dataset.phase=String(g.phase);r.dataset.from=g.from;s.append(r);
   }
   s.append(svg('rect',{class:'pcs-frame',x:0,y:top,width:'100%',height:H,rx:3}));
-  for(const g of m.segments)if(g.x1-g.x0>=0.06)s.append(svg('text',{class:'pcs-phase'+(g.past?' past':''),x:pct((g.x0+g.x1)/2),y:top+H/2+4,'text-anchor':'middle'},PHASES[g.phase]));
+  for(const g of m.segments)if(g.x1-g.x0>=0.06)s.append(svg('text',{class:'pcs-phase'+(g.past?' past':''),x:pct((g.x0+g.x1)/2),y:top+H/2+4,'text-anchor':'middle'},(m.names??PHASES)[g.phase]));
   m.flags.forEach((f,k)=>{
     const up=(m.flags.length-1-k)%2===1,ny=up?13:39,x=pct(f.at),cls=(f.csat?' csat':'')+(f.past?' past':'');
     s.append(svg('line',{class:'pcs-pole'+cls,x1:x,y1:up?30:56,x2:x,y2:top}));
@@ -1605,15 +1648,16 @@ function openPlanEditor(ctx,st,date,{seed=[],onSaved=null}={}){
 // ---------- 탭 ----------
 export function renderPlan(root,ctx,st){
   const doc=ctx.document??globalThis.document,h=maker(doc),{el,add}=h;
-  const whole=ctx.getWhole(),life=whole.life??null,today=kstDate(ctx.now()),defs=lifeDefs(life),ach=achieve({life,study:whole.study??null,today});
-  const data={life,study:whole.study??null,ach,today,exams:defs.exams,subjects:subjectMap(defs)};
+  const whole=ctx.getWhole(),life=whole.life??null,today=kstDate(ctx.now()),defs=lifeDefs(life),ach=achieve({life:planEngineLife(life,today),study:whole.study??null,today});
+  const track=planTrackOf(defs.subjects),exams=planExamsOf(defs.exams,track);   // V24B 입력 자리: 그 길 일정만(수능 금고 = defs.exams 그대로)
+  const data={life,study:whole.study??null,ach,today,exams,subjects:subjectMap(defs)};
   followPlanToday(st,today);   // FIX53C (HW1)
   const out=add(el('section',null,'panel plan-panel'),add(el('div',null,'plan-head'),el('span','PLAN','eyebrow'),el('h2','계획표','panel-title')));out.id='life-plan';
   // CAL1B: 맨 위(제목 바로 아래, 보기 칩 위) "오늘 · M월 D일 요일" 한 줄. 모든 보기에 한 번만.
   add(out,add(el('p',null,'calendar-today-line plan-today-line'),el('span','오늘','calendar-today-badge'),el('span',todayLineText(today),'calendar-today-date')));
   // V23A D (소유자 2026-11-29 "계획에는 공모주 켜기 끄기 버튼"): 앱이 ctx.ipoSwitch를 넘기면 이 줄 끝에 오늘 탭 달력 머리와 같은 스위치(event-import ipoSwitch, 이 기기 설정 lb.ipo.show 하나).
   {const sw=ctx.ipoSwitch?.()??null;if(sw){sw.classList.add('plan-ipo-switch');add(out.children[out.children.length-1],sw);}}
-  add(out,...viewChips(h,ctx,st,today),examLine(h,ctx,st,defs.exams,today));
+  add(out,...viewChips(h,ctx,st,today,track),examLine(h,ctx,st,exams,today));
   // FIX46B: 모의고사 결과(life-quest가 그린다, 앱이 넘겨 준다). 쓰기 문이 닫혀 있으면 안내 한 줄만.
   add(out,ctx.examResults?.({exams:defs.exams,today,report:(text,error,notices)=>{st.message=text;st.error=error;st.notices=notices;}})??null);
   if(st.message)add(out,el('p',st.message,st.error?'notice error plan-message':'notice plan-message'));
