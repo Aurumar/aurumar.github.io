@@ -89,7 +89,10 @@
   /* CAL2B (소유자 A안 2026-11-13): 달력의 금은 '오늘'에만. 고른 날 = 남색 2px 안쪽 테두리·남색 숫자, 공부량(벽돌) = 칸 아래 하늘색 막대 4단계, 계획 점 = 하늘색 4단 */
   --cal-pick-edge:#0C447C;--cal-heat-1:#E6F1FB;--cal-heat-2:#B5D4F4;--cal-heat-3:#85B7EB;--cal-heat-4:#378ADD;--cal-plan-dot:var(--cal-heat-4);
   /* V8W1 (소유자 2026-11-14 "지난 날짜가 연하긴 한데 차이가 약하다"): 지나간 것(날짜·달) = 회색 바탕 + 연한 글자 + 가는 빗금. 글자 대비 바탕 4.1 · 빗금 선 3.3(≥3). 무채색이라 금지 띠 밖 */
-  --cal-past-bg:#ECEAE5;--cal-past-line:#D5D1C8;--cal-past-ink:#707070;
+  --cal-past-bg:#ECEAE5;--cal-past-line:#DDD9D1;--cal-past-ink:#707070;
+  /* V25B (소유자 2026-11-30 "달력이 전부 회색이라 한눈에 안 들어온다"): 세 갈래 = 지난 날 회색(빗금 선 #D5D1C8 → #DDD9D1 더 옅게) · 오늘 가장 진함(금 면 + 2px 이상 금 테 + "오늘" 알약 + 큰 숫자) · 앞으로 올 날 = 민트 옅은 면.
+     후보 하늘(#EAF3FC)은 공부량 막대·연간표 달 머리(#E6F1FB)와 색 거리 ΔE00 0.92라 버림. 민트 숫자 대비: 검정 14.82 · 토 5.89 · 일 6.01 · 앞날 글자 8.70(≥4.5), 색 거리 ΔE00: 지난 날 7.60 · 오늘 금 19.88 · 흰 칸 8.04 */
+  --cal-ahead:#E6F5EF;--cal-ahead-line:#A9D8C6;--cal-ahead-ink:#0F4D3C;--cal-today-face:var(--lb-gold-soft);--cal-today-line-w:2px;--cal-today-num-scale:1.15;
   /* V19B 과목별 연간 계획표(소유자 엑셀 캡처 모양): 달 머리 = 연한 하늘, 과목 이름 칸 = 연한 바탕 + 같은 계열 진한 글자(대비 4.5 이상). 넓은 면은 명도 ≥88%, 겨자·황토·진한 갈색 띠 밖 */
   --yg-head:#E6F1FB;--yg-head-ink:#1D4E7A;--yg-line:#D9D4C7;--yg-dash:#E2DDD1;--yg-now:#FFF8DF;
   --yg-goal-bg:#FBF3DC;--yg-kor-bg:#EFE8F8;--yg-kor-ink:#5E3F94;--yg-math-bg:#FCE9DC;--yg-math-ink:#B4461C;--yg-eng-bg:#FBE4E3;--yg-eng-ink:#A8322D;
@@ -4325,6 +4328,136 @@ textarea.ub-input{min-height:88px}
 .ub-sched{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;margin:4px 0;font-size:14px}
 .ub-sched dt{color:var(--lb-ink-3);font-weight:600}
 .ub-sched dd{margin:0}
+/* ===== 56-4. V25C 과목 새 구성 맞추기 · 해소 "기록만" · 연간 계획표 행 이름 안내 (track-ui · life-ui · life-plan, 통제탑 2026-11-30): 토큰만(새 색 값 0, 금·빨강 경고 토큰 0), 글자 12px 이상, 누르는 곳 44px 이상, nowrap·움직임 0 ===== */
+.hb-rec-only{display:block;font-size:12px;font-weight:600;color:var(--lb-ink-3)}
+.life-edit-row .hb-rec-only{display:inline-block}
+.tu-align{display:grid;gap:8px}
+.tu-align-list{display:grid;gap:4px;margin:0}
+.tu-align-list dd{margin:0;word-break:keep-all}
+.tu-align-go,.tu-align-later,.tu-align-open,.yg-renamed-ok{min-height:44px}
+.yg-renamed{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:6px 0}
+.yg-renamed p{margin:0;flex:1 1 220px;font-size:13px;word-break:keep-all}
+/* ===== 56-4. V25D 편입 학교별 일정 겹쳐 보기 (xfer-schedule.mjs, 통제탑 2026-11-30): 달력 줄(◆ · 학교 이름 · 상태 알약 글자) · 접은 줄 "편입 일정 n건" · 이 달 줄 · 대학 보드 "다음 일정" · 학교 시트 일정표 · 연간 계획 깃발 · 제안 넣기 · 메인 카드 한 줄 · 스위치.
+   토큰만(새 색 값 0, 금 · 빨강 경고 토큰 0 = 45절부터 끝까지 규칙), 움직임 · nowrap 없음, 글자 12px 이상, 누르는 곳 44px 이상(달력 칸 안 줄은 칸이 누르는 곳). 상태는 색만으로 전하지 않는다(알약 글자 "27 최종" · "27 안" · "잠정" + 테 모양: 최종 실선 · 안 실선 · 잠정 점선). ===== */
+.xs-switch{min-height:44px;padding:0 12px;font-size:13px}
+.xs-switch[aria-checked="false"]{border-style:dashed;color:var(--lb-ink-3)}
+.plan-today-line .plan-xfer-switch{margin-left:8px}
+.ub-head .xs-switch{margin-top:6px}
+.calendar-event.xfer-outer{min-height:44px;font-size:13px;text-align:left;overflow-wrap:anywhere;border:1px solid var(--lb-line);border-left:3px solid var(--lb-subj-sci);background:var(--lb-surface-solid);color:var(--lb-ink-1)}
+.calendar-event.xfer-outer[data-tone="guess"]{border-left-style:dotted;color:var(--lb-ink-2)}
+.xs-tag{display:inline-block;margin-left:6px;font-size:12px;font-weight:700;line-height:1.4;padding:0 6px;border-radius:var(--lb-r-1);border:1px solid var(--lb-line);color:var(--lb-ink-2);background:var(--lb-surface-solid)}
+.xs-tag[data-tone="final"]{border-color:var(--lb-ok-line);color:var(--lb-ok);background:var(--lb-ok-bg)}
+.xs-tag[data-tone="draft"]{border-color:var(--lb-warn-line);color:var(--lb-warn);background:var(--lb-warn-bg)}
+.xs-tag[data-tone="guess"]{border:1px dotted var(--lb-ink-4);color:var(--lb-ink-3)}
+.pc-line.pc-xf-line .pc-xf-mark{flex:0 0 auto;font-size:12px;color:var(--lb-subj-sci)}
+.xs-fold,.xs-month,.xs-table{display:grid;gap:6px;min-width:0}
+.xs-fold-row{display:grid;grid-template-columns:auto 1fr;align-items:center;gap:8px}
+.xs-month{margin:8px 0 0;padding:8px 10px;border:1px dashed var(--lb-line);border-radius:var(--lb-r-1);background:var(--lb-surface-tint)}
+.xs-note,.xs-month p,.xs-table p{margin:0;overflow-wrap:anywhere}
+.xs-next{margin:4px 0 0;font-size:13px;font-weight:700;color:var(--lb-ink-1);overflow-wrap:anywhere}
+.xs-table{margin:4px 0;padding:8px 10px;border:1px solid var(--lb-line);border-radius:var(--lb-r-1);background:var(--lb-surface-tint)}
+.xs-table-h strong{font-size:14px}
+.xs-cycle{font-weight:700;color:var(--lb-ink-2)}
+.xs-dl{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;margin:0;font-size:13px}
+.xs-dl dt{color:var(--lb-ink-3);font-weight:600}
+.xs-dl dd{margin:0;overflow-wrap:anywhere}
+.yg-mon .xs-flag{display:block;margin-top:2px;font-size:12px;font-weight:700;line-height:1.3;color:var(--lb-ink-2);overflow-wrap:anywhere;word-break:keep-all}
+.xs-flag-note{margin:6px 0 0;overflow-wrap:anywhere}
+.xs-suggest{display:grid;gap:6px;margin:10px 0 0;padding:10px 12px;border:1px solid var(--lb-line);border-radius:var(--lb-r-2);background:var(--lb-surface-solid);min-width:0}
+.xs-suggest-title{margin:0;font-size:15px}
+.xs-suggest p{margin:0;overflow-wrap:anywhere}
+.xs-suggest button{min-height:44px;padding:0 14px;font-size:14px}
+.xs-suggest-list{margin:0;padding-left:18px;font-size:13px;color:var(--lb-ink-2)}
+.xs-suggest-list li{overflow-wrap:anywhere}
+.xs-card-line{margin:6px 0 0;font-size:13px;font-weight:700;color:var(--lb-ink-1);overflow-wrap:anywhere;word-break:keep-all}
+.xs-card-line small{font-size:12px}
+
+/* ===== 56-4. V25B 달력 세 갈래 (통제탑 2026-11-30, 소유자 "달력이 전부 회색이라 한눈에 안 들어온다"): 지난 날 = 회색 + 더 옅은 빗금(--cal-past, 선 토큰만 옅게) · 오늘 = 가장 진함(금 면 + --cal-today-line-w 이상 금 테 + "오늘" 알약 + 숫자 --cal-today-num-scale배) · 앞으로 올 날 = 민트 옅은 면(--cal-ahead·--cal-ahead-line·--cal-ahead-ink, JS가 지난 날 표시 자리에서 data-ahead).
+   적용 = 오늘 탭 주간 띠 · 홈 달력 · 계획 날짜로 보기 · 주 격자 · 월 표 · 계획 달력 · 연간(오늘 탭 연간 달력 · 1년 로드맵 · 수능까지 주 줄 · 과목별 연간 계획표) · 날짜 고르기 팝업 · 기록 탭 달력. 토·일 숫자 색·고른 날 남색 테·시험 칸 검정 테는 그대로(덮지 않음).
+   앞 절 규칙은 그대로 두고 뒤에서 덮는다. 토큰만(색 값 0), 금은 오늘 표시에만, 움직임·nowrap 없음, 글자 12px 이상, 칸 높이·글자 수 변화 0(숫자 키우기 = transform) ===== */
+/* 1. 오늘 탭 주간 띠 */
+button.hc-day[data-ahead],button.hc-day[data-ahead]:hover{background:var(--cal-ahead)}
+button.hc-day[data-ahead]:not(.selected),button.hc-day[data-ahead]:not(.selected):hover{border-color:var(--cal-ahead-line)}
+.hc-day[data-ahead]:not(.sat):not(.sun):not(.selected) :is(.hc-wd,.hc-num){color:var(--cal-ahead-ink)}
+.hc-week .hc-day.today .hc-num{transform:scale(var(--cal-today-num-scale))}
+/* 2. 날짜 칸 달력(오늘 탭 펼친 달 · 계획 날짜로 보기): 이 달 앞날 · 다른 달 앞날 칸 · 앞으로 올 주 이름 칸 */
+.plan-cal .plan-day-cell[data-ahead]{background:var(--cal-ahead)}
+.plan-cal .plan-day-cell[data-ahead]:not(.exam){border-color:var(--cal-ahead-line)}
+.plan-cal .plan-day-cell[data-ahead]:not(.sat):not(.sun):not(.selected) .plan-cal-num{color:var(--cal-ahead-ink)}
+.plan-cal .plan-cal-blank[data-ahead]{background:var(--cal-ahead)}
+.plan-cal .plan-cal-week[data-ahead]{background:var(--cal-ahead)}
+.plan-cal .plan-cal-week[data-ahead]:not(.other) :is(.plan-cal-week-month,.plan-cal-week-n){color:var(--cal-ahead-ink)}
+.plan-cal .plan-day-cell.today .plan-cal-num{transform:scale(var(--cal-today-num-scale))}
+/* 3. 계획 주 격자: 앞날 머리·칸, 오늘 머리 = 금 면 + 금 테, 오늘 칸 = 1px 테 + 안쪽 1px(합 2px) */
+.pw-grid .pw-dayhead[data-ahead]{background:var(--cal-ahead)}
+.pw-grid .pw-dayhead[data-ahead]:not(.sat):not(.sun) :is(strong,small){color:var(--cal-ahead-ink)}
+.pw-grid .pw-cell[data-ahead]{background:var(--cal-ahead);border-color:var(--cal-ahead-line)}
+.pw-grid .pw-dayhead.today{box-shadow:inset 0 0 0 var(--cal-today-line-w) var(--cal-today-edge)}
+.pw-grid .pw-cell.today{box-shadow:inset 0 0 0 1px var(--cal-today-edge)}
+/* 4. 월 표(과목×주차): 앞으로 올 주 = 머리·칸·일정 칸 앞날 면(계획 테두리·벽돌 막대는 그대로) */
+.pm-grid :is(.pm-cell,.pm-sched)[data-ahead]{background:var(--cal-ahead)}
+.pm-grid .pm-colhead[data-ahead]{background:var(--cal-ahead)}
+.pm-grid .pm-colhead[data-ahead]:not(.other) strong{color:var(--cal-ahead-ink)}
+/* 5. 계획 달력(월 기본 보기): 앞날 칸·주 이름, 오늘 = 숫자 아래 "오늘" 알약(숫자 자리 그대로) */
+button.pc-week[data-ahead],button.pc-week[data-ahead]:hover{background:var(--cal-ahead);border-color:var(--cal-ahead-line)}
+.pc-week[data-ahead]:not(.other) :is(.pc-week-month,.pc-week-n){color:var(--cal-ahead-ink)}
+button.pc-day[data-ahead],button.pc-day[data-ahead]:hover{background:var(--cal-ahead);border-color:var(--cal-ahead-line)}
+.pc-day[data-ahead]:not(.sat):not(.sun):not(.other):not(.selected) .pc-num{color:var(--cal-ahead-ink)}
+.pc-grid .pc-day.today .pc-top{height:auto}
+.pc-grid .pc-day.today .pc-num{transform:scale(var(--cal-today-num-scale))}
+.pc-grid .pc-day.today .pc-top::after{content:"오늘";display:block;width:max-content;margin:2px auto 0;padding:0 6px;border-radius:var(--lb-r-full);background:var(--lb-metal);box-shadow:inset 0 0 0 1px var(--cal-today-edge);font-size:12px;font-weight:800;line-height:16px;color:var(--lb-ink-1);word-break:keep-all}
+@media(max-width:480px){.pc-grid .pc-day.today .pc-top::after{padding:0 2px}}
+/* 6. 연간: 오늘 탭 연간 달력(앞으로 올 달 = 앞날 면, 이번 달 안 앞날 칸 = 앞날 면) · 1년 로드맵 · 수능까지 주 줄 · 과목별 연간 계획표 */
+button.hc-ymon[data-ahead],button.hc-ymon[data-ahead]:hover{background:var(--cal-ahead)}
+button.hc-ymon[data-ahead]:not(:hover){border-color:var(--cal-ahead-line)}
+.hc-ymon[data-ahead] .hc-ymon-name{color:var(--cal-ahead-ink)}
+.hc-ymon-grid .hc-yd[data-ahead]{background:var(--cal-ahead)}
+.hc-ymon[data-ahead] .hc-ymon-grid .hc-yd[data-ahead]{background:none}
+.rm-month[data-ahead] .rm-mon-name{color:var(--cal-ahead-ink)}
+button.rm-week[data-ahead],button.rm-week[data-ahead]:hover{background:var(--cal-ahead)}
+.rm-week[data-ahead]:not(.selected) .rm-wk-n{color:var(--cal-ahead-ink)}
+.rm-days .rm-day[data-ahead]{background:var(--cal-ahead)}
+.rm-days .rm-day.today{background:var(--cal-today-face)}
+.rm-days .rm-day.today .rm-day-date{font-weight:800}
+.rm-days .rm-day.today .rm-day-date::after{content:"오늘";display:inline-block;margin-left:6px;padding:0 6px;border-radius:var(--lb-r-full);background:var(--lb-metal);box-shadow:inset 0 0 0 1px var(--cal-today-edge);font-size:12px;font-weight:800;line-height:18px;color:var(--lb-ink-1);word-break:keep-all}
+button.py-week[data-ahead],button.py-week[data-ahead]:hover{background:var(--cal-ahead);border-color:var(--cal-ahead-line)}
+.yg-table .yg-mon[data-ahead]{background:var(--cal-ahead)}
+.yg-mon[data-ahead] .yg-mon-name{color:var(--cal-ahead-ink)}
+.yg-table .yg-cell[data-ahead]{background:var(--cal-ahead)}
+/* 7. 기록 탭 달력(월·7일): 지난 날 = 회색 빗금 면(칸 안 흐림은 그대로), 앞날 = 앞날 면, 오늘 = 금 면 + 금 테 + 금속 "오늘" 알약 */
+.calendar-grid:not(.date-popup-grid) .calendar-cell[data-past]{background:var(--cal-past)}
+.calendar-grid:not(.date-popup-grid) .calendar-cell[data-ahead]{background:var(--cal-ahead)}
+.calendar-grid:not(.date-popup-grid) .calendar-cell.today{box-shadow:inset 0 0 0 var(--cal-today-line-w) var(--cal-today-edge)}
+.calendar-grid:not(.date-popup-grid) .calendar-cell.today .calendar-today-badge{width:max-content;margin-inline:auto;padding:2px 6px;border-radius:var(--lb-r-full);background:var(--lb-metal);box-shadow:inset 0 0 0 1px var(--cal-today-edge)}
+.calendar-week .calendar-week-day[data-past]{background:var(--cal-past)}
+.calendar-week .calendar-week-day[data-ahead]{background:var(--cal-ahead)}
+.calendar-week .calendar-week-day.today{box-shadow:inset 0 0 0 var(--cal-today-line-w) var(--cal-today-edge)}
+.calendar-week .calendar-week-day.today .calendar-today-badge{padding:2px 6px;border-radius:var(--lb-r-full);background:var(--lb-metal);box-shadow:inset 0 0 0 1px var(--cal-today-edge)}
+/* 8. 날짜 고르기 팝업: 지난 날 = 회색 빗금 동그라미, 앞날 = 앞날 동그라미(누르면 hover 회색 그대로), 오늘 = 금속 동그라미 + 2px 금 테 */
+.date-popup-grid button.calendar-cell[data-past]:not(.selected):not(:hover){background:var(--cal-past);color:var(--cal-past-ink)}
+.date-popup-grid button.calendar-cell[data-ahead]:not(.selected):not(:hover){background:var(--cal-ahead)}
+.date-popup-grid button.calendar-cell[data-ahead]:not(.selected):not(:nth-child(7n)){color:var(--cal-ahead-ink)}
+.date-popup-grid button.calendar-cell.today:is(button){box-shadow:inset 0 0 0 var(--cal-today-line-w) var(--cal-today-edge)}
+/* ===== 56-4. V25A Fold 결제 초안 카드·분류 미리 고르기 (native-bridge payDraftBody link · payBulkBody, 통제탑 2026-11-30): 시트 머리 [n건 모두 가계부에 넣기] = 시트가 스크롤돼도 위에 고정(sticky).
+   줄마다 "카드 · 이름"·"분류 · 이름" 알약, 못 고르면 점선 + 경고 글자색(색만으로 뜻을 전하지 않음 = "고르기 필요" 글자). 바꾸기 단추·고르기 단추 44px 이상. 토큰만(새 색 값 0, 금·빨강 경고 토큰 0), 움직임·줄바꿈 막기 없음 ===== */
+.native-pay-head{position:sticky;top:0;z-index:1;display:grid;padding:8px 0;background:var(--lb-surface-solid);border-bottom:1px solid var(--lb-line)}
+.native-pay-head button.native-pay-bulk{min-height:44px;width:100%;font-weight:800}
+.native-pay-head p{margin:4px 0 0}
+.native-pay-done{margin:0;padding:8px 12px;border:1px solid var(--lb-line);border-radius:var(--lb-r-2);background:var(--lb-surface-2);color:var(--lb-ink-1);font-weight:700}
+.native-pay-link{display:grid;row-gap:4px}
+.native-pay-picks{display:flex;flex-wrap:wrap;column-gap:6px;row-gap:6px}
+.native-pay-pick{justify-self:start;max-width:100%;padding:2px 10px;border:1px solid var(--lb-line);border-radius:var(--lb-r-full);background:var(--lb-surface-solid);color:var(--lb-ink-1);font-size:13px;font-weight:700;overflow-wrap:anywhere}
+.native-pay-pick.need{border-style:dashed;color:var(--lb-warn)}
+.native-pay-why{margin:0;overflow-wrap:anywhere}
+.native-pay-fix button,.native-pay-choices button,.native-pay-bulkgo button{min-height:44px}
+.native-pay-choices{display:flex;flex-wrap:wrap;column-gap:6px;row-gap:6px}
+.native-pay-choices button{min-width:44px}
+.native-pay-choices[hidden]{display:none}
+.native-pay-sum{margin:0;font-size:16px;font-weight:800;color:var(--lb-ink-1);font-variant-numeric:tabular-nums}
+.native-pay-short{margin:0;font-weight:700;color:var(--lb-warn)}
+.native-pay-bulkrows{display:grid;row-gap:6px}
+.native-pay-bulkgo{position:sticky;bottom:0;z-index:1;padding:8px 0;background:var(--lb-surface-solid);border-top:1px solid var(--lb-line)}
+.native-pay-item .button-row button{min-height:44px}
 /* ===== 57. V19D 전체 점검 (통제탑 2026-11-23): 폰·폴드(≤600) 글자 12px 이상 · 누르는 곳 40px 이상. 앞 절 규칙은 그대로 두고 이 절에서만 덮는다(같은 선택자 세기 이상, 뒤에 와서 이김).
    색 값·새 토큰 0, 움직임·nowrap 없음. 표·달력 칸처럼 7칸이 한 줄에 들어가야 하는 격자(달력 날짜·성취표 칸)는 폭을 늘리지 않는다(보고서 "남긴 것") ===== */
 @media(max-width:600px){

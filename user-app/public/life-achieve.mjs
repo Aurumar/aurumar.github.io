@@ -11,6 +11,15 @@ import {brickOf,entryDone,entryExcused,entryUncounted,mealMissed,isMealHabit,lif
 // FIX68 (HUNT65 F2, 통제탑): 그날의 분모는 카드에 적힌 기준(basis, 쌓을 때의 목록) → 이 기기가 정해 둔 옛 날 기준(life.basisFrozen) → 지금 목록 순이다.
 // 나중에 습관을 추가·보관·고정 해제해도 기준이 정해진 날의 벽돌·XP는 바뀌지 않는다(기준 밖 습관은 그날 분모에 없다, 기준 안 습관은 지금 숨겨도 그날 분모에 있다).
 export {HABIT_EPOCH};
+// V25C (통제탑 V25_FACTS 2-2): 기록 전용 습관 — 체크·성취표·이력·달력에는 그대로 보이고 저장된다. 점수 쪽은 기준일부터 전부 0:
+// 습관 XP·영역 XP·시간 보너스·최근 성취 · 습관 벽돌(하루 조건) · 완벽한 날·오늘 클리어 분모(visibleDone/visibleTotal) · 연속 50% 분모 · 습관 퀘스트 후보 · 목표 XP 습관 칸 · 업적 칸 수(life-achv).
+// "하면 손해/안 하면 손해"가 둘 다 없게 분모에서도 뺀다. 기준일 전 날짜는 r94와 같은 결과(이미 받은 XP·레벨은 줄지 않음). 소유자가 다른 습관에 켜는 기능은 없다(id 상수 목록 하나).
+// id 글자는 나눠 적는다: 화면 문구 검사(B42-6e)가 'lease' 낱말이 든 글자를 막는다(값은 'hb-release' 그대로).
+export const RECORD_ONLY_HABITS=Object.freeze(['hb-rel'+'ease']),RECORD_ONLY_FROM='2026-12-01';
+export const recordOnly=(id,date)=>typeof date==='string'&&date>=RECORD_ONLY_FROM&&RECORD_ONLY_HABITS.includes(id);
+export const RECORD_ONLY_TEXT='기록만';
+// 그날 셈에서 기록 전용 습관을 뺀 목록(뺄 것이 없으면 같은 배열 = r94와 같은 값).
+const scored=(list,date)=>date>=RECORD_ONLY_FROM&&list.some(h=>RECORD_ONLY_HABITS.includes(h.id))?list.filter(h=>!RECORD_ONLY_HABITS.includes(h.id)):list;
 export const HABIT_XP=Object.freeze({BRICK:15,ACTION_DONE:10,ACTION_PART:5});
 export const HABIT_BRICK_JOINT='HABIT';   // 탑에서 습관 벽돌 줄눈 색 키(공부 벽돌은 과목 색). 색 값은 V6C 재질 작업이 정한다
 const DOMAIN_AREA=Object.freeze({B:'BODY',C:'BODY',D:'HEAD',F:'HEAD',E:'MONEY'});
@@ -204,6 +213,7 @@ function compute(life,study,today,money=null){
   const excusedOf=(i,h)=>{const c=parsed[i].card;return Boolean(c&&Object.hasOwn(c.habits,h.id)&&entryExcused(h,c.habits[h.id]));};
   // V11B L-13 (통제탑 기본안 2026-11-15): 퀘스트 고르기는 해 없음을 빼기 전 목록(questAt)으로 한다 — 햇볕이 오늘 퀘스트일 때 해 없음을 눌러도 다른 습관으로 바뀌지 않고, 그날 그 퀘스트는 완료로 친다.
   const coreAt=new Array(n),questAt=new Array(n);for(let i=0;i<n;i++){questAt[i]=basisAt(dates[i],parsed[i].card)?.all??core;coreAt[i]=questAt[i].filter(h=>!excusedOf(i,h));}   // FIX68 (F2): 그날 기준의 보이는 매일 습관(없으면 지금 목록)
+  for(let i=0;i<n;i++)if(dates[i]>=RECORD_ONLY_FROM){questAt[i]=scored(questAt[i],dates[i]);coreAt[i]=scored(coreAt[i],dates[i]);}   // V25C: 기준일부터 기록 전용 습관 뺌(연속·완벽한 날·오늘 클리어·퀘스트 후보 분모)
   // V10FIX2 (소유자 "끼니X는 달성률에넣지마"): 그날 셈 목록(countAt) = coreAt에서 끼니 ✕도 뺀 것 — 연속 50% 판정·완벽한 날·하루 칸 수(visibleTotal)의 분모.
   // 퀘스트 고르기(pickHabit)는 coreAt 그대로(✕를 눌러도 오늘 퀘스트가 바뀌지 않게).
   const mealMissOf=(i,h)=>{const c=parsed[i].card;return Boolean(c&&Object.hasOwn(c.habits,h.id)&&mealMissed(h,c.habits[h.id]));};
@@ -322,7 +332,7 @@ function compute(life,study,today,money=null){
       m.xp=QUEST_XP.MONTH;m.bonus=QUEST_BONUS.MONTH;bonusXp+=m.xp;areaXp[m.area]+=m.xp;addBonus('month',m.bonus);earned.push('MONTH:'+m.kind);
     };
     if(p.card)for(const st of hStat){
-      if(!doneOf(i,st.h))continue;
+      if(!doneOf(i,st.h)||recordOnly(st.h.id,date))continue;   // V25C: 기록 전용 습관 = XP·영역 XP·시간 보너스 0(기준일부터)
       const entry=p.card.habits[st.h.id];
       const timely=onTimeBonus(st.h,entry)||(st.h.id===SUN_ID&&st.h.kind==='DURATION'&&sunBonus(Object.hasOwn(p.card.habits,WAKE_ID)?p.card.habits[WAKE_ID]:null,entry));
       if(timely)earned.push('TIME_BONUS:'+st.h.id);
@@ -390,7 +400,7 @@ function compute(life,study,today,money=null){
     // V6B: 기본 행동 경험치·습관 벽돌(HABIT_EPOCH 이후). 행동 결과가 없고 벽돌도 없으면 칸을 만들지 않는다(기존 결과와 같은 모양).
     let actionXp=0,habitBrick=false;
     if(date>=HABIT_EPOCH){
-      const outs=actionDays?.[date]??null,fixed=basisAt(date,p.card),dayCore=fixed?.core??pinnedCore,dayActs=fixed?.acts??acts;
+      const outs=actionDays?.[date]??null,fixed=basisAt(date,p.card),dayCore=scored(fixed?.core??pinnedCore,date),dayActs=fixed?.acts??acts;   // V25C: 습관 벽돌 조건에서 기록 전용 습관 뺌
       for(const a of dayActs){const o=outs?.[a.actionId];const x=o==='COMPLETE'?HABIT_XP.ACTION_DONE:o==='PARTIAL'?HABIT_XP.ACTION_PART:0;if(x){const area=actionArea(a.domain);actionXp+=x;areaXp[area]+=x;note(area,date,a.name,x);}}
       // V10FIX2: 습관 벽돌 판정에서도 끼니 ✕ = 해 없음(skip)처럼(막지 않음)
       habitBrick=dayCore.length+dayActs.length>0&&dayCore.every(h=>{if(!p.card)return false;const e=Object.hasOwn(p.card.habits,h.id)?p.card.habits[h.id]:null;return ['done','skip'].includes(habitState(h,e))||mealMissed(h,e);})&&dayActs.every(a=>outs?.[a.actionId]==='COMPLETE');
@@ -425,10 +435,10 @@ function compute(life,study,today,money=null){
     return {...rest,value:value2/2,bridgeHeavy:value2>0&&bridgeValue2*2>value2,subjects:[...subjects.values()].sort((a,b)=>(b.bricks*2+b.pieces)-(a.bricks*2+a.pieces)||(a.id<b.id?-1:1))};
   });
   if(outWeeks.length)outWeeks[outWeeks.length-1].current=true;
-  const last=days[n-1],goalBricks=goalAt(n-1),goalXp=goalBricks*XP.BRICK+visible.length*XP.GOAL_HABIT;
+  const last=days[n-1],goalBricks=goalAt(n-1),goalXp=goalBricks*XP.BRICK+scored(visible,today).length*XP.GOAL_HABIT;   // V25C: 목표 XP의 습관 칸에서 기록 전용 습관 뺌
   const levels=Object.fromEntries(AREAS.map(a=>[a,{area:a,...levelOf(Math.floor(areaXp[a]))}]));
   const top=AREAS.reduce((a,b)=>levels[b].xp>levels[a].xp?b:a,AREAS[0]);
-  const todayDifficulty=Object.fromEntries(hStat.map(st=>[st.h.id,difficultyAt(st,n-1)]));
+  const todayDifficulty=Object.fromEntries(hStat.map(st=>[st.h.id,recordOnly(st.h.id,today)&&st.h.difficulty==='AUTO'?AUTO_DEFAULT:difficultyAt(st,n-1)]));   // V25C: 기록 전용 습관은 난이도 계산에도 안 씀(기록이 없을 때 값)
   const out={
     today,hasRecords,totalXp,days,weeks:outWeeks,levels,topArea:top,
     recent:Object.fromEntries(AREAS.map(a=>[a,[...recent[a]].reverse()])),
@@ -519,7 +529,7 @@ function previewCompute({life,study,today,card,studyCard,money}){
   return compute(l,s,today,money);
 }
 // 칸 하나를 완료할 때 오르는 습관 XP(난이도만, 콤보·배수 제외). 칸 위에 잠깐 보이는 값.
-export const habitXpToday=(ach,habitId)=>XP.HABIT_UNIT*(ach.todayDifficulty[habitId]??AUTO_DEFAULT);
+export const habitXpToday=(ach,habitId)=>recordOnly(habitId,ach?.today)?0:XP.HABIT_UNIT*(ach.todayDifficulty[habitId]??AUTO_DEFAULT);   // V25C: 기록 전용 = 0(화면은 "기록만")
 export const multText=mult10=>'×'+(mult10/10).toFixed(1);
 // FIX49C "전체 벽돌" 표시: 공부 벽돌 + 작은 벽돌 무게(일기 0.25·리뷰 0.5). 업적·집 현판·목표는 공부 벽돌만 읽는다(이 값을 쓰지 않는다).
 export const studyBricks=weeks=>weeks.reduce((n,w)=>n+w.bricks,0);

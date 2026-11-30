@@ -3,7 +3,7 @@
 // 그리기는 앱이 넘기는 포트(h = {el,add,button})로만 한다. 이 파일은 app.mjs·life-plan.mjs를 불러오지 않는다(가짜 DOM 시험에서 그대로 돈다). innerHTML·인라인 style 0.
 // 쓰기는 포트가 한다(act.open → 앱이 칸 시트를 열고 저장 = PLAN_YEAR 1장 고쳐 쓰기, 연산 1). 문이 닫혀 있으면 칸은 "켜기 전"만 보이고 누를 수 없다.
 // 칸 아래 작은 글 "계획 n줄 · 벽돌 m장" = 그 달 그 과목의 하루 계획 줄 수·쌓은 벽돌(앱 기록 투영, 읽기만, 저장 0). 핵심 목표 줄은 과목이 아니라 없음.
-import {YEAR_ROWS,YEAR_ROW_TEXT,YEAR_ROW_SUBJECT,YEAR_TEXT_MAX,YEAR_LINES_MAX,yearPlanOf,cellText,cleanYearText,validateYearText} from './year-grid-model.mjs';
+import {YEAR_ROWS,YEAR_ROW_TEXT,YEAR_ROW_SUBJECT,YEAR_ROW_TEXT_XFER,YEAR_ROW_SUBJECT_XFER,YEAR_TEXT_MAX,YEAR_LINES_MAX,yearPlanOf,cellText,cleanYearText,validateYearText} from './year-grid-model.mjs';   // V25C: 편입 길 행 이름표·과목(stats.track === 'XFER', life-plan roadSubjectStats가 단다)
 
 export const YEAR_GRID_TEXT=Object.freeze({
   title:'과목별 연간 계획',
@@ -63,7 +63,9 @@ function doorCard(h,act){
 export function renderYearGrid(ctx){
   const {h,start,months=[],raw=null,door=null,stats=null,act={}}=ctx,{el,add,button}=h,open=Boolean(door?.open);
   const plan=yearPlanOf(raw,start),cells=plan?.cells??[];
+  const xfer=stats?.track==='XFER',ROW_TEXT=xfer?YEAR_ROW_TEXT_XFER:YEAR_ROW_TEXT,ROW_SUBJECT=xfer?YEAR_ROW_SUBJECT_XFER:YEAR_ROW_SUBJECT;   // V25C
   const out=el('section',null,'yg');out.dataset.start=start;out.dataset.status=!open?'DOOR_CLOSED':cells.length?'OK':'EMPTY';out.setAttribute('aria-label',YEAR_GRID_TEXT.title);
+  if(xfer){out.dataset.track='XFER';out.dataset.vault=raw?.exists?'1':'0';}   // V25C: 편입 판 표시 · 금고에 PLAN_YEAR가 있는지(life-plan 행 이름 안내)
   add(out,el('h3',YEAR_GRID_TEXT.title,'yg-title'),el('p',open?YEAR_GRID_TEXT.lead:YEAR_GRID_TEXT.leadClosed,'muted small yg-lead'));
   if(!open)add(out,doorCard(h,act));
   const scroll=el('div',null,'yg-scroll'),table=el('table',null,'yg-table');
@@ -72,18 +74,18 @@ export function renderYearGrid(ctx){
   months.forEach((m,k)=>{
     const th=add(el('th',null,'yg-mon'+(m.state==='NOW'?' now':m.state==='PAST'?' past':'')),el('small',m.month===1||k===0?String(m.year):' ','yg-mon-year'),el('strong',m.month+'월','yg-mon-name'));
     th.setAttribute('scope','col');th.dataset.ym=m.ym;th.setAttribute('aria-label',monthLabel(m)+(m.state==='NOW'?' · 이번 달':m.state==='PAST'?' · 지난 달':''));
-    if(m.state==='PAST')th.setAttribute('data-past','');if(m.state==='NOW')th.setAttribute('aria-current','date');
+    if(m.state==='PAST')th.setAttribute('data-past','');if(m.state==='FUTURE')th.setAttribute('data-ahead','');if(m.state==='NOW')th.setAttribute('aria-current','date');
     headRow.append(th);
   });
   const body=el('tbody');
   for(const row of YEAR_ROWS){
     const tr=el('tr',null,'yg-row yg-row-'+row+(row==='goal'?' low':' high'));tr.dataset.row=row;
-    const name=el('th',YEAR_ROW_TEXT[row],'yg-name yg-name-'+row);name.setAttribute('scope','row');tr.append(name);
+    const name=el('th',ROW_TEXT[row],'yg-name yg-name-'+row);name.setAttribute('scope','row');tr.append(name);
     for(const m of months){
       const td=el('td',null,'yg-cell yg-cell-'+row+(m.state==='NOW'?' now':m.state==='PAST'?' past':''));td.dataset.ym=m.ym;td.dataset.row=row;
-      if(m.state==='PAST')td.setAttribute('data-past','');
-      const text=cellText(cells,m.ym,row),sid=YEAR_ROW_SUBJECT[row],stat=sid?cellStatText(stats?.get?.(m.ym)?.get?.(sid)):null;
-      const label=monthLabel(m)+' · '+YEAR_ROW_TEXT[row];
+      if(m.state==='PAST')td.setAttribute('data-past','');else if(m.state==='FUTURE')td.setAttribute('data-ahead','');
+      const text=cellText(cells,m.ym,row),sid=ROW_SUBJECT[row],stat=sid?cellStatText(stats?.get?.(m.ym)?.get?.(sid)):null;
+      const label=monthLabel(m)+' · '+ROW_TEXT[row];
       if(!open){add(td,el('span',YEAR_GRID_TEXT.before,'yg-before'));td.setAttribute('aria-label',label+' · '+YEAR_GRID_TEXT.before);}
       else{
         const b=navOnly(button(null,()=>act.open?.(m.ym,row),'yg-cell-btn'+(text?' filled':'')));b.dataset.ym=m.ym;b.dataset.row=row;

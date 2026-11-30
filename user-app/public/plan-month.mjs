@@ -73,14 +73,15 @@ export function weekRangeParts(c){
 // 시험은 이름(괄호 뺌), 일정은 앱이 읽어 준 이 달 일정(events) 수. 다른 달 날짜(other)도 계획 줄이 보인다(V8W3 "기록은 읽힌다").
 export const PLAN_CAL_LINES=3;
 // V12C-2: show = 'EVENT'(일정만) · 'PLAN'(계획만) · 'ALL'(일정 먼저, 그다음 계획). shown = 칸에 그릴 줄(앞 PLAN_CAL_LINES줄), rest = 못 그린 줄 수. lines·total·more(계획 줄)는 예전 뜻 그대로.
-export function planCalModel({life=null,exams=null,events=null,ym,today,show='ALL'}){
+// V25D: outer = 앱이 넘긴 겹쳐 보기(ctx.planCal.outer). 그중 편입 학교 일정(o.xfer)만 일정 줄 뒤에 '편입' 줄로 넣는다(바깥 .ics 줄은 지금처럼 칸 아래 세부에만).
+export function planCalModel({life=null,exams=null,events=null,ym,today,show='ALL',outer=null}){
   const exam=new Map(),evs=new Map();
   for(const x of exams?.items??[])exam.set(x.date,[...(exam.get(x.date)??[]),examName(x)]);
   for(const e of events??[])evs.set(e.date,(evs.get(e.date)??0)+1);
   const rows=monthColumns(ym).map(c=>{
     const days=[];
     for(let i=0;i<7;i++){
-      const date=shiftDay(c.monday,i),items=sortedItems(planOf(life,date)?.items??[]),evRows=homeDayEvents(events,[],date).map(r=>({type:'event',id:r.event.id,title:r.title,time:r.time,event:r.event}));
+      const date=shiftDay(c.monday,i),items=sortedItems(planOf(life,date)?.items??[]),evRows=[...homeDayEvents(events,[],date).map(r=>({type:'event',id:r.event.id,title:r.title,time:r.time,event:r.event})),...(outer?.on?.(date)??[]).filter(o=>o?.xfer).map(o=>({type:'xfer',id:o.id,title:o.title,time:o.time,school:o.lines?.[0]?.school??null}))];
       const all=[...(show==='PLAN'?[]:evRows),...(show==='EVENT'?[]:items.map(x=>({type:'plan',id:x.id,subjectId:x.subjectId,title:x.title})))];
       days.push({date,day:Number(date.slice(8,10)),dow:i,other:date.slice(0,7)!==ym,past:date<today,today:date===today,
         lines:items.slice(0,PLAN_CAL_LINES).map(x=>({id:x.id,subjectId:x.subjectId,title:x.title})),total:items.length,more:Math.max(0,items.length-PLAN_CAL_LINES),exams:exam.get(date)??[],events:evs.get(date)??0,
@@ -103,21 +104,22 @@ export function planCalNode(h,{model,subjects,goWeek,openDay=null,pick=null,onPi
   const year=model.ym.slice(0,4);
   for(const r of model.rows){
     const wy=weekName(r.monday).ym.slice(0,4),head=button(null,()=>goWeek(r.monday),'pc-week'+(r.now?' now':'')+(r.other?' other':''));
-    head.dataset.navOnly='1';head.dataset.monday=r.monday;if(r.past)head.setAttribute('data-past','');if(r.now)head.setAttribute('aria-current','true');
+    head.dataset.navOnly='1';head.dataset.monday=r.monday;if(r.past)head.setAttribute('data-past','');else if(!r.now)head.setAttribute('data-ahead','');if(r.now)head.setAttribute('aria-current','true');
     head.setAttribute('aria-label',(wy!==year?Number(wy)+'년 ':'')+r.name+' '+short(r.monday)+'~'+short(r.end)+' · 주 보기로');
     const [mon,wk]=r.name.split(' ');
     add(head,wy!==year?el('small',Number(wy)+'년','pc-week-year'):null,el('span',mon,'pc-week-month'),el('strong',wk,'pc-week-n'));
     grid.append(head);
     for(const d of r.days){
       const on=pick===d.date,c=button(null,()=>onPick?onPick(d.date):openDay?openDay(d.date):goWeek(r.monday),'pc-day'+(d.today?' today':'')+(d.other?' other':'')+(d.total?' has-plan':'')+(d.exams.length?' exam':'')+(d.dow===5?' sat':d.dow===6?' sun':'')+(on?' selected':''));   // dow 0 = 월요일
-      c.dataset.navOnly='1';c.dataset.date=d.date;if(d.past)c.setAttribute('data-past','');if(d.today)c.setAttribute('aria-current','date');if(onPick)c.setAttribute('aria-pressed',String(on));
-      c.setAttribute('aria-label',dateLabel(d.date)+(d.today?' · 오늘':'')+(d.exams.length?' · '+d.exams.join(', '):'')+(d.total?' · 계획 '+d.total+'개: '+d.lines.map(x=>x.title).join(', ')+(d.more?' 외 '+d.more+'개':''):' · 계획 없음')+(d.events?' · 일정 '+d.events+'개':''));
+      c.dataset.navOnly='1';c.dataset.date=d.date;if(d.past)c.setAttribute('data-past','');else if(!d.today)c.setAttribute('data-ahead','');if(d.today)c.setAttribute('aria-current','date');if(onPick)c.setAttribute('aria-pressed',String(on));
+      c.setAttribute('aria-label',dateLabel(d.date)+(d.today?' · 오늘':'')+(d.exams.length?' · '+d.exams.join(', '):'')+(d.total?' · 계획 '+d.total+'개: '+d.lines.map(x=>x.title).join(', ')+(d.more?' 외 '+d.more+'개':''):' · 계획 없음')+(d.events?' · 일정 '+d.events+'개':'')+(d.shown?.some?.(x=>x.type==='xfer')?' · '+d.shown.filter(x=>x.type==='xfer').map(x=>x.title).join(', '):''));
       // 날짜 숫자 = 칸 위 가운데 고정 높이 줄(일정·계획·시험 줄이 있든 없든 같은 자리, 0절). 시험은 그 아래 줄.
       const top=add(el('span',null,'pc-top'),el('span',String(d.day),'pc-num'));
       top.setAttribute('aria-hidden','true');c.append(top);
       if(d.exams.length){const x=el('span','★'+d.exams[0]+(d.exams.length>1?' +'+(d.exams.length-1):''),'pc-exam');x.setAttribute('aria-hidden','true');c.append(x);}
       const lines=d.shown??d.lines.map(x=>({type:'plan',...x})),rest=d.shown?d.rest:d.more;
       for(const x of lines){
+        if(x.type==='xfer'){const line=add(el('span',null,'pc-line pc-xf-line'),el('span','◆','pc-xf-mark'),el('span',x.title,'pc-title'));line.setAttribute('aria-hidden','true');c.append(line);continue;}   // V25D 편입 학교 일정(겹쳐 보기)
         if(x.type==='event'){const line=add(el('span',null,'pc-line pc-ev-line'),eventMark(h,x.event),el('span',(x.time?x.time+' ':'')+x.title,'pc-title'));line.dataset.kind=String(x.event.kind);line.setAttribute('aria-hidden','true');c.append(line);continue;}
         const s=subjects?.get(x.subjectId)??null,strip=svg('svg',{class:'pc-strip','aria-hidden':'true',focusable:'false'});
         strip.append(svg('rect',{x:0,y:0,width:'100%',height:'100%',rx:1.5,fill:s?.color??NO_SUBJECT_COLOR}));
@@ -145,7 +147,7 @@ export function renderMonth(ctx,st,{data,ym,dateGrid,goWeek,openDay=null,items=n
   add(out,ctx.monthGoals?.({ym,ach:data.ach,today:data.today})??null);   // FIX46C: "목표 달성 주 n / m" 한 줄(life-quest가 그린다, 앱이 넘겨 준다). 목표를 정한 주가 없으면 줄 없음
   if(dates)add(out,...dateGrid());
   else if(mode==='PLAN'){
-    const show=monthShowOf(st),model=planCalModel({life:data.life,exams:data.exams,events:cal?.events,ym,today:data.today,show});
+    const show=monthShowOf(st),model=planCalModel({life:data.life,exams:data.exams,events:cal?.events,ym,today:data.today,show,outer:cal?.outer??null});
     const tabs=el('div',null,'pm-show');tabs.setAttribute('role','toolbar');tabs.setAttribute('aria-label','달력에 보일 것');
     for(const [k,label] of MONTH_SHOW){const on=k===show,b=button(label,()=>{st.monthShow=k;void ctx.rerender();},'lb-chip pm-show-chip'+(on?' selected':''));b.dataset.navOnly='1';b.dataset.show=k;b.setAttribute('aria-pressed',String(on));tabs.append(b);}
     const inGrid=d=>model.rows.some(r=>r.days.some(x=>x.date===d)),pick=dayDetail&&typeof st.monthPick==='string'&&inGrid(st.monthPick)?st.monthPick:null;
@@ -153,6 +155,7 @@ export function renderMonth(ctx,st,{data,ym,dateGrid,goWeek,openDay=null,items=n
     add(out,tabs,planCalNode(h,{model,subjects:data.subjects,goWeek,openDay,pick,onPick}),
       el('p',(dayDetail?'칸을 누르면 아래에 그날 일정·계획':'칸을 누르면 그날 계획')+' · 왼쪽 주 이름을 누르면 주 보기 · 동그라미 = 일정(일정 색) · 네모 띠 = 계획(과목 색) · ★ 시험','muted small pc-hint'));
     if(pick)add(out,dayDetail(pick,show));
+    if(show!=='PLAN')add(out,cal?.outer?.month?.(ym)??null);   // V25D: 날짜 없는 편입 일정("12월 중") = 달 줄
   }
   else{
     const grid=el('div',null,'pm-grid pm-cols-'+m.cols.length);grid.setAttribute('role','grid');grid.setAttribute('aria-label',Number(ym.slice(5))+'월 과목별 주차 벽돌, 칸 아래 막대가 진할수록 많이 쌓은 주, 테두리는 계획이 있던 칸');
@@ -161,7 +164,7 @@ export function renderMonth(ctx,st,{data,ym,dateGrid,goWeek,openDay=null,items=n
       const range=el('small',null,'pm-range');for(const p of weekRangeParts(c))range.append(el('span',p.text,p.other?'pm-other':null));
       // V8LOW L-09: 보고 있는 해와 다른 해의 주 이름이면 이름 위에 연도 한 줄, 해가 바뀌는 주는 읽기 이름에 양쪽 연도
       const wy=weekName(c.monday).ym.slice(0,4),cross=c.monday.slice(0,4)!==c.end.slice(0,4),yr=wy!==ym.slice(0,4)?el('small',Number(wy)+'년','pm-year'):null;
-      const n=add(el('span',null,'pm-colhead'+(c.now?' now':'')+(c.edge?' edge':'')+(c.other?' other':'')),yr,el('strong',c.name),range);n.dataset.monday=c.monday;n.setAttribute('aria-label',(yr?Number(wy)+'년 ':'')+c.name+' '+(cross?Number(c.monday.slice(0,4))+'년 ':'')+short(c.monday)+'~'+(cross?Number(c.end.slice(0,4))+'년 ':'')+short(c.end));if(c.end<data.today)n.setAttribute('data-past','');grid.append(n);
+      const n=add(el('span',null,'pm-colhead'+(c.now?' now':'')+(c.edge?' edge':'')+(c.other?' other':'')),yr,el('strong',c.name),range);n.dataset.monday=c.monday;n.setAttribute('aria-label',(yr?Number(wy)+'년 ':'')+c.name+' '+(cross?Number(c.monday.slice(0,4))+'년 ':'')+short(c.monday)+'~'+(cross?Number(c.end.slice(0,4))+'년 ':'')+short(c.end));if(c.end<data.today)n.setAttribute('data-past','');else if(c.monday>data.today)n.setAttribute('data-ahead','');grid.append(n);
     }
     grid.append(el('span','이 달','pm-colhead pm-total-head'));
     for(const r of m.rows){
@@ -169,7 +172,7 @@ export function renderMonth(ctx,st,{data,ym,dateGrid,goWeek,openDay=null,items=n
       grid.append(add(el('span',null,'pm-subject'),dot,el('span',r.name)));
       r.cells.forEach((v,i)=>{
         const c=m.cols[i],b=button(v.actual>0?num(v.actual):null,()=>goWeek(c.monday),'pm-cell plan-heat-'+heatLevel(v.actual,m.goal)+(v.planned>0?' planned':'')+(c.edge?' edge':'')+(c.other?' other':''));
-        b.dataset.navOnly='1';b.dataset.subjectId=r.subjectId;b.dataset.monday=c.monday;if(c.end<data.today)b.setAttribute('data-past','');   // V8W8: 다 지난 주 = 0절 "지나간 것"(회색 빗금)
+        b.dataset.navOnly='1';b.dataset.subjectId=r.subjectId;b.dataset.monday=c.monday;if(c.end<data.today)b.setAttribute('data-past','');else if(c.monday>data.today)b.setAttribute('data-ahead','');   // V8W8: 다 지난 주 = 0절 "지나간 것"(회색 빗금)
         b.setAttribute('aria-label',r.name+' '+short(c.monday)+'~'+short(c.end)+(v.actual>0?' 실제 '+barsText(v.actual):'')+(v.planned>0?' 계획 '+barsText(v.planned):'')+(v.actual>0||v.planned>0?'':' 기록 없음'));
         grid.append(b);
       });
@@ -179,7 +182,7 @@ export function renderMonth(ctx,st,{data,ym,dateGrid,goWeek,openDay=null,items=n
     if(sched.some(s=>s.exams.length||s.events)){
       grid.append(el('span','일정','pm-subject pm-sched-label'));
       sched.forEach((s,i)=>{
-        const c=m.cols[i],b=button(null,()=>goWeek(c.monday),'pm-sched'+(c.other?' other':''));b.dataset.navOnly='1';b.dataset.monday=c.monday;if(c.end<data.today)b.setAttribute('data-past','');
+        const c=m.cols[i],b=button(null,()=>goWeek(c.monday),'pm-sched'+(c.other?' other':''));b.dataset.navOnly='1';b.dataset.monday=c.monday;if(c.end<data.today)b.setAttribute('data-past','');else if(c.monday>data.today)b.setAttribute('data-ahead','');
         b.setAttribute('aria-label',short(c.monday)+'~'+short(c.end)+[...s.exams,s.events?'일정 '+s.events+'개':null].filter(Boolean).map(t=>' · '+t).join(''));
         if(s.exams.length)b.append(el('span','★'+s.exams[0]+(s.exams.length>1?' +'+(s.exams.length-1):''),'pm-sched-exam'));
         if(s.events)b.append(el('span','●'+s.events,'pm-sched-event'));

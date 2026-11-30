@@ -360,7 +360,8 @@ const engLine=mine=>{const e=Object.entries(mine.eng??{});return e.length?e.map(
 // 보드 진입 함수. root = 그릴 자리(안을 바꿔 끼움), ctx = {
 //   h:{el,add,button}, whole: 앱 금고 뷰 또는 그것을 돌려주는 함수(life.results · range · xferBoard를 읽음), storage: 이 기기 저장소 포트(localStorage),
 //   wide: 넓은 폭(≥1001px)이면 표 · 아니면 카드, data?: 자료(기본 xfer-schools XFER_DATA), names?: {과목 id: 소유자 과목 이름},
-//   act: {write(type,id,data,heads) → Promise(금고 쓰기 1번), reload?() → Promise(금고 다시 읽기), sheet(title,node) → 대화상자({close}), status?(글), rerender?()} }
+//   act: {write(type,id,data,heads) → Promise(금고 쓰기 1번), reload?() → Promise(금고 다시 읽기), sheet(title,node) → 대화상자({close}), status?(글), rerender?()},
+//   schedule?: V25D 편입 일정 포트(xfer-schedule.mjs를 앱이 이어 줌, 없으면 일정 줄 0) = {next(학교 id) → 노드|null(학교 줄 "다음 일정 D-n"), table(학교 id) → 노드(학교 시트 일정표), switchNode?() → 스위치 단추, takeFocus?() → 학교 id|null(달력 줄을 눌러 온 학교 = 그 시트를 바로 엶)} }
 // 돌려주는 값 = 그린 노드(section). 쓰기는 act.write 1곳뿐(문이 닫히면 0, 이 기기 저장만).
 export function renderUniBoard(root,ctx){
   const {h,act={}}=ctx,{el,add,button}=h,data=ctx.data??XFER_DATA,names=ctx.names??null;
@@ -388,6 +389,7 @@ export function renderUniBoard(root,ctx){
   // 머리: 제목 + 늘 보이는 알약 3개(기준 · 요강 확인 필요 · 자료 날짜)
   add(sec,add(el('div',null,'ub-head'),el('h2',UNI_TEXT.title,'ub-title'),
     add(el('div',null,'ub-src'),tag(h,{tone:'info',text:'기준: '+data.basis}),tag(h,{tone:'warn',text:UNI_TEXT.mustCheck}),tag(h,{tone:'info',text:'자료 '+data.asOf}))));
+  const sched=ctx.schedule??null,schedSw=sched?.switchNode?.()??null;if(schedSw)add(sec.children[0],schedSw);   // V25D: 편입 일정 스위치(이 기기)
   // 동기화 줄(문)
   const sync=add(el('div',null,'ub-sync'),tag(h,{tone:st.door.open?'ok':'unknown',text:st.door.open?UNI_TEXT.syncOn:UNI_TEXT.syncOff}));
   if(!st.door.open){
@@ -410,18 +412,19 @@ export function renderUniBoard(root,ctx){
   const pills=s=>add(el('div',null,'ub-ready'),...readiness(s,mine,{names,common:data.common}).pills.map(p=>flipMark(tag(h,p),ctx.seen,s.id,p)));
   const editBtn=s=>{const b=button(UNI_TEXT.edit,()=>openSchoolSheet(s),'secondary ub-edit');b.setAttribute('aria-label',s.name+' 메모 고치기 · 숨기기');b.setAttribute('aria-haspopup','dialog');return b;};
   const noteNode=s=>{const t=noteOf(st.values,s.id);return t?el('p',t,'ub-note'):null;};
+  const nextNode=s=>sched?.next?.(s.id)??null;   // V25D: 다음 일정 D-n(자료 일정 · 숨긴 학교도 보드 안에서는 보임)
   const listNode=(list,dim)=>{
     if(ctx.wide){
       const tb=el('table',null,'ub-table');tb.setAttribute('aria-label','학교별 전형 · 내 준비');
       add(tb,add(el('thead'),add(el('tr'),...['학교','인원','뽑는 방법','필기','영어 기준','내 준비',''].map(t=>el('th',t)))));
       const body=el('tbody');
-      for(const s of list){const tr=add(el('tr',null,dim?'ub-dim':''),add(el('td'),el('b',s.name),el('small',s.region)),el('td',s.seatsText),el('td',s.method),el('td',s.writtenText),el('td',s.eng.text),add(el('td'),pills(s),noteNode(s)),add(el('td'),editBtn(s)));tr.dataset.school=s.id;add(body,tr);}
+      for(const s of list){const tr=add(el('tr',null,dim?'ub-dim':''),add(el('td'),el('b',s.name),el('small',s.region)),el('td',s.seatsText),el('td',s.method),el('td',s.writtenText),el('td',s.eng.text),add(el('td'),pills(s),nextNode(s),noteNode(s)),add(el('td'),editBtn(s)));tr.dataset.school=s.id;add(body,tr);}
       return add(tb,body);
     }
     const wrap=el('div',null,'ub-cards');
     for(const s of list){
       const c=add(el('article',null,'ub-school'+(dim?' ub-dim':'')),add(el('div',null,'ub-school-h'),el('b',s.name),el('span',s.region+' · '+s.seatsText)),
-        add(el('p'),el('em','방법'),s.method),add(el('p'),el('em','필기'),s.writtenText),add(el('p'),el('em','영어'),s.eng.text),pills(s),noteNode(s),add(el('div',null,'ub-btns'),editBtn(s)));
+        add(el('p'),el('em','방법'),s.method),add(el('p'),el('em','필기'),s.writtenText),add(el('p'),el('em','영어'),s.eng.text),pills(s),nextNode(s),noteNode(s),add(el('div',null,'ub-btns'),editBtn(s)));
       c.dataset.school=s.id;add(wrap,c);
     }
     return wrap;
@@ -444,7 +447,7 @@ export function renderUniBoard(root,ctx){
     const isHidden=hidden.has(s.id);
     const hide=button(isHidden?UNI_TEXT.unhide:UNI_TEXT.hide,async()=>{if(await commit(setHidden(st.values,s.id,!isHidden),err)){dlg?.close?.();again();}},'secondary ub-hide');
     add(box,el('p',s.region+' · '+s.seatsText+' · '+s.method,'small muted'),add(el('div',null,'ub-ready'),...readiness(s,mine,{names,common:data.common}).pills.flatMap(p=>p.detail?.length?[tag(h,{tone:p.tone,text:p.detail.join(' · ')})]:[tag(h,p)])),
-      lab,ta,el('p',UNI_TEXT.noteHint,'small muted'),err,add(el('div',null,'ub-btns'),save,hide));
+      sched?.table?.(s.id)??null,lab,ta,el('p',UNI_TEXT.noteHint,'small muted'),err,add(el('div',null,'ub-btns'),save,hide));
     dlg=sheetOf(s.name,box);return box;
   }
   function openMineSheet(){
@@ -477,6 +480,7 @@ export function renderUniBoard(root,ctx){
     sheetOf(UNI_TEXT.source,box);return box;
   }
   if(root)root.replaceChildren(sec);
+  {const f=sched?.takeFocus?.()??null,s=f?data.schools.find(x=>x.id===f):null;if(s)openSchoolSheet(s);}   // V25D: 달력 줄을 눌러 왔으면 그 학교 시트
   sec.open={school:openSchoolSheet,mine:openMineSheet,source:openSourceSheet};   // 시험·연결용(그린 화면에서 시트를 바로 열기)
   return sec;
 }

@@ -15,8 +15,10 @@ export const YEAR_ROW_TEXT=Object.freeze({goal:'핵심 목표',kor:'국어',math
 // 과목 줄 ↔ 앱 기본 과목 id(life-model DEFAULT_SUBJECTS). 핵심 목표 줄은 과목이 아니다(null).
 export const YEAR_ROW_SUBJECT=Object.freeze({goal:null,kor:'kor',math:'math',eng:'eng',hist:'hist',soc:'soc',sci:'sci'});
 // V24B 편입 길 판(사이클 시작 = 편입 필기 달 − 12): 행 id는 위 7개 그대로(검사기·저장 칸 0 변경), 화면 이름표와 작은 글을 읽을 과목만 다르다. 고르기는 track-model yearRowLabels.
-export const YEAR_ROW_TEXT_XFER=Object.freeze({goal:'핵심 목표',kor:'생물',math:'화학',eng:'생화학',hist:'수학',soc:'영어(공인+편입)',sci:'서류·면접'});
-export const YEAR_ROW_SUBJECT_XFER=Object.freeze({goal:null,kor:'bio',math:'x-chem',eng:'x-bioc',hist:'x-math',soc:'x-toeic',sci:'x-docs'});
+// V25C (V25_FACTS 2-1): 편입 새 구성 = 국어(테스트)·화학·유기·생물·영어·서류·면접. r94 판(kor 생물 · math 화학 · eng 생화학 · hist 수학 · soc 영어(공인+편입))과 행 뜻이 달라 글은 옮기지 않고 안내 한 줄(YEAR_ROW_TEXT_XFER_R94).
+export const YEAR_ROW_TEXT_XFER=Object.freeze({goal:'핵심 목표',kor:'국어(테스트)',math:'화학',eng:'유기',hist:'생물',soc:'영어',sci:'서류·면접'});
+export const YEAR_ROW_SUBJECT_XFER=Object.freeze({goal:null,kor:'kor',math:'x-chem',eng:'x-orgc',hist:'bio',soc:'x-toeic',sci:'x-docs'});
+export const YEAR_ROW_TEXT_XFER_R94=Object.freeze({goal:'핵심 목표',kor:'생물',math:'화학',eng:'생화학',hist:'수학',soc:'영어(공인+편입)',sci:'서류·면접'});
 export const YEAR_TEXT_MAX=120,YEAR_LINES_MAX=6;
 export const YEAR_CELL_MAX=YEAR_MONTHS*YEAR_ROWS.length;
 export const YEAR_MAX_BYTES=40*1024;

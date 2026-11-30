@@ -96,7 +96,7 @@ const byDate=(a,b)=>a.date<b.date?-1:a.date>b.date?1:a.id<b.id?-1:a.id>b.id?1:0;
 // ---------- 시험·남은 시간 (A4·A5) ----------
 // ---- V24B 길(편입/수능): 이 모듈은 import 목록이 고정이라(B43-4b) track-model.mjs와 같은 규칙을 여기 짧게 둔다(같음 = 시험 track-model B-T9). ----
 // 편입 일정 = EXAM_SCHEDULE의 id 't-'(보스)·'tx-'(일정) 항목. 넘어온 일정이 전부 편입 항목이면 편입 일정(앱이 그 길 일정만 넘긴다), 그 밖은 지금 그대로.
-const XFER_EXAM_ID=/^tx?-/,XFER_MAIN_ID='t-written',CSAT_ONLY_IDS=Object.freeze(['kor','math','eng','hist','soc','sci']);
+const XFER_EXAM_ID=/^tx?-/,XFER_MAIN_ID='t-written',CSAT_ONLY_IDS=Object.freeze(['math','eng','hist','soc','sci']);   // V25C: 국어 = 공용(track-model SHARED_SUBJECTS)
 export const examTrackOf=exams=>{const items=exams?.items??[];return items.length>0&&items.every(x=>XFER_EXAM_ID.test(String(x?.id??'')))?'XFER':'CSAT';};
 // 과목 숨김 상태 → 길(편입 과목 'x-' 보임 + 수능 전용 과목 전부 숨김 = 편입) · 그 길 일정(수능 금고 = 같은 객체).
 export const planTrackOf=subjects=>{const shown=(subjects??[]).filter(s=>s&&!s.hidden);return shown.some(s=>String(s.id).startsWith('x-'))&&!shown.some(s=>CSAT_ONLY_IDS.includes(s.id))?'XFER':'CSAT';};
@@ -750,7 +750,7 @@ function dateGrid(h,ctx,st,data,ym,o={}){
   for(const w of ['월','화','수','목','금','토','일'])grid.append(h.el('span',w,'plan-cal-head'+(w==='토'?' sat':w==='일'?' sun':'')));
   let slot=0;
   const put=n=>{
-    if(o.weeks&&slot%7===0){const mon=shiftDay(first,slot-lead),wn=weekName(mon),[mm,nn]=wn.text.split(' '),c=h.add(h.el('span',null,'plan-cal-week'+(wn.ym!==ym?' other':'')),h.el('small',mm,'plan-cal-week-month'),h.el('strong',nn,'plan-cal-week-n'));c.dataset.monday=mon;c.setAttribute('aria-label',(wn.ym.slice(0,4)!==ym.slice(0,4)?Number(wn.ym.slice(0,4))+'년 ':'')+wn.text);if(shiftDay(mon,6)<today)c.setAttribute('data-past','');grid.append(c);}
+    if(o.weeks&&slot%7===0){const mon=shiftDay(first,slot-lead),wn=weekName(mon),[mm,nn]=wn.text.split(' '),c=h.add(h.el('span',null,'plan-cal-week'+(wn.ym!==ym?' other':'')),h.el('small',mm,'plan-cal-week-month'),h.el('strong',nn,'plan-cal-week-n'));c.dataset.monday=mon;c.setAttribute('aria-label',(wn.ym.slice(0,4)!==ym.slice(0,4)?Number(wn.ym.slice(0,4))+'년 ':'')+wn.text);if(shiftDay(mon,6)<today)c.setAttribute('data-past','');else if(mon>today)c.setAttribute('data-ahead','');grid.append(c);}
     slot++;grid.append(n);
   };
   // 칸 안 기록 표시: 쌓은 과목 점(최대 3) · 시험 이름. V11B L-08: 점은 칸 왼쪽부터(xMinYMid, 날짜·미리보기와 같은 왼쪽 정렬, 전에는 가운데).
@@ -764,6 +764,7 @@ function dateGrid(h,ctx,st,data,ym,o={}){
   const otherCell=date=>{
     const blank=h.el('span',null,'plan-cal-blank'),num=h.el('span',String(Number(date.slice(-2))),'plan-cal-other');num.setAttribute('aria-hidden','true');blank.append(num);
     if(dateKeyOK(date)&&date<today)blank.dataset.past='1';   // V8FIX L-01: 앞 달의 지난 날도 0절 "지나간 것"(앞으로 올 다음 달 날짜와 구별)
+    else if(dateKeyOK(date)&&date>today)blank.setAttribute('data-ahead','');   // V25B: 앞으로 올 날(다른 달 칸도) = 앞날 색
     if(o.pick||!dateKeyOK(date))return blank;
     const act=actualOf(weeks,date),ex=examDays.get(date)??[],hasPlan=Boolean(planOf(life,date)?.items.length);
     if(!act.total&&!ex.length&&!hasPlan)return blank;
@@ -779,6 +780,7 @@ function dateGrid(h,ctx,st,data,ym,o={}){
     b.dataset.date=date;if(o.pick)b.setAttribute('aria-pressed',String(o.selected===date));b.setAttribute('aria-label',dateLabel(date)+' 벽돌 '+barsText(act.total)+(ex.length?' · '+ex.join(', '):'')+(evs?' · 일정 '+evs+'개':'')+(outs?' · 바깥 일정 '+outs+'개':'')+(hasPlan?' · 계획 있음':''));
     if(date===today){b.setAttribute('aria-current','date');b.append(h.el('span','오늘','calendar-today-badge'));}
     else if(date<today)b.setAttribute('data-past','');
+    else b.setAttribute('data-ahead','');   // V25B: 지난 날·오늘·앞으로 올 날 세 갈래
     b.append(h.el('span',String(d),'plan-cal-num'));
     marks(b,act,ex);
     if(o.pick){homeCellEvents(h,b,date,ctx.planCal);if(date<today)homeCellGold(b,data.study,date);}   // V10B-1·5: 오늘 탭 펼친 달 = 일정 미리보기 2줄 + 지난 날 집중 금빛
@@ -1184,12 +1186,12 @@ function homeYear(h,year,today,go,moveYear,close){
   for(let m=1;m<=12;m++){
     const ym=String(year).padStart(4,'0')+'-'+String(m).padStart(2,'0'),when=ym<ty?'past':ym===ty?'current':'';
     const b=button(null,()=>go(ym),'hc-ymon'+(when?' '+when:''));b.dataset.ym=ym;b.setAttribute('aria-label',year+'년 '+m+'월'+(when==='past'?' · 지난 달':when==='current'?' · 이번 달':''));
-    if(when==='current')b.setAttribute('aria-current','date');
+    if(when==='current')b.setAttribute('aria-current','date');else if(ym>ty)b.setAttribute('data-ahead','');
     const days=el('span',null,'hc-ymon-grid');days.setAttribute('aria-hidden','true');
     for(const w of ['월','화','수','목','금','토','일'])days.append(el('span',w,'hc-ywd'+(w==='토'?' sat':w==='일'?' sun':'')));
     const first=ym+'-01',lead=(sunday0(first)+6)%7;
     for(let i=0;i<lead;i++)days.append(el('span',null,'hc-yd blank'));
-    for(let d=1,n=daysInMonth(ym);d<=n;d++){const date=ym+'-'+String(d).padStart(2,'0'),wd=sunday0(date);days.append(el('span',String(d),'hc-yd'+(date===today?' today':date<today?' past':'')+(wd===6?' sat':wd===0?' sun':'')));}
+    for(let d=1,n=daysInMonth(ym);d<=n;d++){const date=ym+'-'+String(d).padStart(2,'0'),wd=sunday0(date),yd=el('span',String(d),'hc-yd'+(date===today?' today':date<today?' past':'')+(wd===6?' sat':wd===0?' sun':''));if(date>today)yd.setAttribute('data-ahead','');days.append(yd);}
     add(grid,add(b,el('span',m+'월','hc-ymon-name'),days));
   }
   return add(out,grid);
@@ -1233,7 +1235,7 @@ export function renderHomeCal(root,ctx,st){
       if(!d.date){strip.append(el('span',null,'hc-day hc-blank'));continue;}
       const b=button(null,()=>pick(d.date),'hc-day'+(d.isToday?' today':'')+(d.selected?' selected':'')+(d.dow===6?' sat':d.dow===0?' sun':''));
       b.dataset.date=d.date;b.setAttribute('aria-pressed',String(d.selected));b.setAttribute('aria-label',dateLabel(d.date)+(d.isToday?' · 오늘':'')+' · 계획 '+d.plans+'개 · 일정 '+d.events+'개');
-      if(d.isToday)b.setAttribute('aria-current','date');else if(d.past)b.setAttribute('data-past','');
+      if(d.isToday)b.setAttribute('aria-current','date');else if(d.past)b.setAttribute('data-past','');else if(d.date>today)b.setAttribute('data-ahead','');
       const dots=el('span',null,'hc-dots'),dm=homeDots(d.plans,d.events);dots.setAttribute('aria-hidden','true');
       // V12A-4: 일정 점 = 그 일정 색(이 기기 일정 순서대로, 바깥 .ics는 회색 그대로). 계획 점은 금 그대로.
       const evColors=(weekCal?.events??[]).filter(e=>e.date===d.date).map(eventColorOf);let ei=0;
@@ -1356,6 +1358,7 @@ export function roadSubjectStats({life=null,ach},months){
     for(let d=first;d<=last;d=shiftDay(d,1))for(const [id,s] of actualOf(weeks,d).bySubject)at(id).bricks+=s.value;
     out.set(mo.ym,c);
   }
+  if(planTrackOf(lifeDefs(life).subjects)==='XFER')out.track='XFER';   // V25C: 편입 길이면 표가 편입 행 이름표·과목(year-grid-model YEAR_ROW_*_XFER)을 쓴다(행 id·저장 칸 그대로)
   return out;
 }
 export const roadLabel=m=>m.start.slice(0,4)+'년 '+Number(m.start.slice(5,7))+'월 ~ '+m.end.slice(0,4)+'년 '+Number(m.end.slice(5,7))+'월';
@@ -1392,12 +1395,12 @@ function yearView(h,ctx,st,data){
   const scroll=el('div',null,'rm-scroll'),table=el('div',null,'rm-table');table.setAttribute('role','group');table.setAttribute('aria-label',roadLabel(m)+' 주 표, 칸 = 주, 누르면 아래에 그 주 계획');
   const row=el('div',null,'rm-months');
   for(const mo of m.months){
-    const col=el('div',null,'rm-month w'+mo.weeks.length+(mo.state==='NOW'?' now':mo.state==='PAST'?' past':''));col.dataset.ym=mo.ym;
+    const col=el('div',null,'rm-month w'+mo.weeks.length+(mo.state==='NOW'?' now':mo.state==='PAST'?' past':''));col.dataset.ym=mo.ym;if(mo.state==='FUTURE')col.setAttribute('data-ahead','');
     const head=add(el('div',null,'rm-mon-head'),el('small',mo.month===1||mo===m.months[0]?String(mo.year):' ','rm-mon-year'),el('strong',mo.month+'월','rm-mon-name'));head.setAttribute('aria-hidden','true');
     const cells=el('div',null,'rm-weeks');
     for(const w of mo.weeks){
       const on=w.monday===pick,b=button(null,()=>{st.roadPick=w.monday;void ctx.rerender();},'rm-week ph'+w.phase+(w.state==='NOW'?' now':'')+(w.exams.length?' exam':'')+(on?' selected':''));
-      b.dataset.week=w.monday;b.dataset.navOnly='1';b.setAttribute('aria-pressed',String(on));if(w.state==='PAST')b.setAttribute('data-past','');if(w.state==='NOW')b.setAttribute('aria-current','true');
+      b.dataset.week=w.monday;b.dataset.navOnly='1';b.setAttribute('aria-pressed',String(on));if(w.state==='PAST')b.setAttribute('data-past','');if(w.state==='FUTURE')b.setAttribute('data-ahead','');if(w.state==='NOW')b.setAttribute('aria-current','true');
       b.setAttribute('aria-label',mo.year+'년 '+w.name+' '+short(w.monday)+'~'+short(w.end)+' · '+names[w.phase]+(w.value?' · 벽돌 '+barsText(w.value):'')+(w.plans?' · 계획 '+w.plans+'개':'')+(w.exams.length?' · '+w.exams.join(', '):''));
       const bar=svg('svg',{class:'rm-wk-bar',viewBox:'0 0 10 4',preserveAspectRatio:'none','aria-hidden':'true'});bar.append(svg('rect',{class:'rm-wk-bar-bg',x:0,y:0,width:10,height:4}));if(w.ratio>0)bar.append(svg('rect',{class:'plan-year-fill rm-wk-fill',x:0,y:0,width:10*w.ratio,height:4}));
       add(b,el('span',String(w.n),'rm-wk-n'),w.plans?el('span','●','rm-wk-plan'):el('span',' ','rm-wk-plan none'),bar);
@@ -1410,6 +1413,7 @@ function yearView(h,ctx,st,data){
   // V19B: 바로 아래 과목별 연간 계획표(같은 13달 · 같은 사이클). 표·칸 시트·저장은 앱이 넘긴 ctx.yearGrid(year-grid-ui)가 한다 — 이 파일의 쓰기 길은 그대로 1곳.
   const grid=ctx.yearGrid?.({start:m.start,months:m.months.map(mo=>({ym:mo.ym,year:mo.year,month:mo.month,state:mo.state})),today,stats:roadSubjectStats(data,m.months)})??null;
   if(grid)add(out,grid);
+  if(grid)yearRenameNote(h,grid,data,storage);   // V25C
   // 아래: 고른 주 계획(날마다). 계획 넣기·고치기는 "주 보기에서 고치기"(같은 주 격자).
   const w=m.weeks.find(v=>v.monday===pick);
   if(w){
@@ -1419,7 +1423,7 @@ function yearView(h,ctx,st,data){
       el('p',[names[w.phase],w.exams.length?'★'+w.exams.join(', '):null,total?'계획 '+total+'개'+(upto?' · '+upto+'개 중 '+done+'개 달성':''):'이 주 계획 없음',w.value?'벽돌 '+barsText(w.value):null].filter(Boolean).join(' · '),'plan-sum rm-detail-sum'));
     const list=el('div',null,'rm-days');
     for(const d of days){
-      const line=el('div',null,'rm-day'+(d.date===today?' today':''));line.dataset.date=d.date;if(d.date<today)line.setAttribute('data-past','');
+      const line=el('div',null,'rm-day'+(d.date===today?' today':''));line.dataset.date=d.date;if(d.date<today)line.setAttribute('data-past','');else if(d.date>today)line.setAttribute('data-ahead','');
       const rows=el('div',null,'rm-day-rows');
       for(const r of d.rows){const x=add(el('div',null,'plan-row rm-plan-row'),tag(h,data.subjects,r.subjectId),el('span',BLOCK_TEXT[r.block],'hc-block'),el('span',r.showTitle?r.title:'','plan-title'),el('span',r.text,'plan-status '+r.kind));x.dataset.itemId=r.id;rows.append(x);}
       if(!d.rows.length)rows.append(el('span','—','muted small rm-day-none'));
@@ -1438,7 +1442,7 @@ function monthWeeksNode(h,ctx,st,data,mo){
   const list=el('div',null,'py-weeks');
   for(const w of mo.weeks){
     const row=button(null,()=>{choosePlanDate(st,'monday',w.monday);setView(st,ctx,'WEEK');void ctx.rerender();},'py-week'+(w.state==='NOW'?' now':'')+(w.exams.length?' exam':''));
-    row.dataset.week=w.monday;row.dataset.navOnly='1';if(w.state==='PAST')row.setAttribute('data-past','');if(w.state==='NOW')row.setAttribute('aria-current','true');
+    row.dataset.week=w.monday;row.dataset.navOnly='1';if(w.state==='PAST')row.setAttribute('data-past','');if(w.state==='FUTURE')row.setAttribute('data-ahead','');if(w.state==='NOW')row.setAttribute('aria-current','true');
     const subj=w.subjects.map(s=>subjectOf(data.subjects,s.subjectId).name+' '+s.n).join(' · ');
     row.setAttribute('aria-label',w.name+' '+short(w.monday)+'~'+short(w.end)+(w.value?' · 벽돌 '+barsText(w.value):'')+(w.plans?' · 계획 '+w.plans+'개'+(subj?' ('+subj+')':''):'')+(w.exams.length?' · '+w.exams.join(', '):'')+' · 주 보기로');
     const slot=el('span',null,'plan-year-slot'+(w.state==='NOW'?' now':'')+(w.exams.length?' exam':''));
@@ -1672,3 +1676,16 @@ export function renderPlan(root,ctx,st){
   return out;
 }
 export {openPlanEditor};
+
+// V25C: 편입 금고에 연간 계획표 기록(PLAN_YEAR)이 있으면 표 위에 "행 이름이 바뀌었어요" 한 줄(이 기기에서 [알겠어요]를 누를 때까지). 글은 옮기지 않는다(쓰기 0).
+export const YEAR_RENAME_KEY='lb.yeargrid.rename25';
+export const YEAR_RENAME_TEXT=Object.freeze({line:'행 이름이 바뀌었어요 · 옛 이름: 국어 줄 = 생물 · 수학 줄 = 화학 · 영어 줄 = 생화학 · 한국사 줄 = 수학 · 사회 줄 = 영어(공인+편입) · 적어 둔 글은 그 줄에 그대로 있어요',ok:'알겠어요'});
+export function yearRenameNote(h,grid,data,storage){
+  try{
+    if(!grid||grid.dataset?.vault!=='1'||planTrackOf(lifeDefs(data?.life??null).subjects)!=='XFER'||(storage?.getItem?.(YEAR_RENAME_KEY)??null)!==null)return null;
+    const {el,add,button}=h,n=add(el('div',null,'notice yg-renamed'),el('p',YEAR_RENAME_TEXT.line,'small'));
+    const b=button(YEAR_RENAME_TEXT.ok,()=>{try{storage?.setItem?.(YEAR_RENAME_KEY,'1');}catch{/* 막힌 저장소 = 이번만 */}n.remove();},'secondary yg-renamed-ok');b.dataset.navOnly='1';add(n,b);
+    const lead=grid.querySelector?.('.yg-lead');if(lead)lead.after(n);else grid.prepend(n);
+    return n;
+  }catch{return null;}
+}

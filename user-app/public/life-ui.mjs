@@ -18,6 +18,8 @@ import {dayRoomCard,CELEBRATED_KEY} from './study-room.mjs';
 import {brickCells} from './study-room.mjs';   // DS1: 오늘 벽돌 칸(공부방 기둥과 같은 금 벽돌 스프라이트)
 import {examLineText,daySummary,barsText,ddayChips,ddayChipsNode,readDdayActive,writeDdayActive,ddayGauge,ddayGaugeNode,maker as planMaker,planOf,dayPlanLink,writePlanMarks,BLOCK_TEXT} from './life-plan.mjs';
 import {daySessions} from './life-plan.mjs';   // V18A_DAY_NAV: 지난 날 공부 분(계획 칸과 같은 세션 읽기)
+import {planTrackOf} from './life-plan.mjs';   // V25C: 편입 길이면 국어 옆 작은 글 "수능 테스트"(길 판정 = life-plan 짧은 사본)
+import {recordOnly,RECORD_ONLY_TEXT} from './life-achieve.mjs';   // V25C: 기록 전용 습관(해소) 화면 글 "기록만"
 import {diaryEntryState,renderDiaryEntry,openDiarySheet,diaryDayRow,diaryErrorText} from './diary-ui.mjs';   // FIX49B: 일기 입구·시트(쓰기 문이 열렸을 때만)
 import {LOG_LIMIT_CODE,LOG_LIMIT_TEXT} from './fin-ledger.mjs';   // OPS1A: LOG_LIMIT 전용 문구(한 곳에서)
 import {HABIT_KINDS,HABIT_AREAS,DAY_TYPES,MAX_NAME,MAX_NOTE,SUBJECT_COLOR_KEYS,HABIT_HINTS,
@@ -313,7 +315,7 @@ function habitCells(ctx,st,h,{defs,life,date,card,act,ach=null,recDate=recordDat
     if(hb.id===WAKE_ID&&entry)entry=wakeRetimed(prev,entry);   // V12B-2: 기상을 고쳐도 적어 둔 정신 차린 시각은 그대로
     await st.flow.setHabit(recDate,hb.id,entry);
     if(hb.id===LATE_ID&&entry?.done&&Object.hasOwn(recCard.habits,LATE_MEAL_KEY))await st.flow.setHabit(recDate,LATE_MEAL_KEY,null);   // V12B-3: 야식X 했음 = 야식 안 먹음
-    if(recDate===date&&ach&&!wasDone&&entry&&entryDone(hb,entry))st.floatXp={habitId:hb.id,text:'+'+habitXpToday(ach,hb.id)};   // 다시 그린 뒤 칸 위에 잠깐 보인다
+    if(recDate===date&&ach&&!wasDone&&entry&&entryDone(hb,entry)&&!recordOnly(hb.id,date))st.floatXp={habitId:hb.id,text:'+'+habitXpToday(ach,hb.id)};   // 다시 그린 뒤 칸 위에 잠깐 보인다
   },onlyLoose);
   const editTime=(hb,e)=>openEntrySheet(ctx,st,hb,e,recDate);
   // V12FIX H-1: 지난 날짜 칸은 "지금"이 그날 시각이 아니다 → [먹음]·[시각 넣기]·[야식 먹음]은 빈 시각 시트를 열고, 넣은 시각으로 쓴다. 기록 시각(at)도 지금 시각을 넣지 않는다.
@@ -511,7 +513,7 @@ export function playView(ctx,st){
   const line=todayQuestLine(ach,preview),now=preview??ach;
   const daily=line.items.map(q=>{const d=(now.todayDay.daily??[]).find(x=>x.id===q.id)??{};return {...q,value:d.value??null,target:d.target??null,habitId:d.habitId??null};});
   const habits=defs.habits.map(h=>{const e=card.habits?.[h.id]??null;return {id:h.id,name:h.name,kind:h.kind,target:h.kind==='TIME'?h.target?.time??null:h.kind==='DURATION'?h.target?.minutes??null:h.target?.count??null,
-    done:entryDone(h,e)||entryExcused(h,e),at:e?.at??null,hidden:Boolean(h.hidden),meal:isMealHabit(h),xp:(()=>{const n=habitXpToday(now,h.id);return Number.isFinite(n)&&n>0?'+'+n+' XP':null;})()};});
+    done:entryDone(h,e)||entryExcused(h,e),at:e?.at??null,hidden:Boolean(h.hidden),meal:isMealHabit(h),xp:(()=>{if(recordOnly(h.id,date))return RECORD_ONLY_TEXT;const n=habitXpToday(now,h.id);return Number.isFinite(n)&&n>0?'+'+n+' XP':null;})()};});   // V25C: 해소 칩 = "기록만"
   const t=st.timer,ts=t?defs.subjects.find(s=>s.id===t.subjectId)??null:null,sub=defs.subjects.find(s=>s.id===st.subjectId&&!s.hidden)??defs.subjects.find(s=>!s.hidden)??null;
   // V22F M1: HUD Lv·연속 = 미리보기 값(쌓기 전 입력을 넣은 previewAchieve). 미리보기는 돈 기록(fin)을 안 받으므로 돈 영역은 쌓은 값(ach) 그대로.
   const lvs=preview?{...preview.levels,MONEY:ach.levels.MONEY}:ach.levels,lvTop=Object.keys(lvs).reduce((a,b)=>(lvs[b]?.xp??0)>(lvs[a]?.xp??0)?b:a,ach.topArea);
@@ -746,7 +748,7 @@ function renderBricks(ctx,st,h,defs,life,act,goalBricks,liveSlot=null){
   if(colors)colors.dataset.navOnly='1';
   add(sec,add(el('div',null,'life-subject-bar'),row,colors));
   const cur=subjects.find(s=>s.id===st.subjectId)??null;
-  const sub=[cur?.bridge?cur.name+' · 징검다리 과목':null,cur&&planned.size?(planned.has(cur.id)?'오늘 계획에 있는 과목':'계획 밖 공부로 집계돼요'):null].filter(Boolean);
+  const sub=[cur?.bridge?cur.name+' · 징검다리 과목':null,cur?.id==='kor'&&planTrackOf(defs.subjects)==='XFER'?cur.name+' · 수능 테스트':null,cur&&planned.size?(planned.has(cur.id)?'오늘 계획에 있는 과목':'계획 밖 공부로 집계돼요'):null].filter(Boolean);
   if(sub.length)add(sec,el('p',sub.join(' · '),'muted small life-chip-note'));
   const minutes=todayMinutes(st,ctx.getWhole(),date);
   const sum=sumBricks(minutes);
@@ -1220,7 +1222,7 @@ export function openEditor(ctx,st){
     work.habits.forEach((x,i)=>{
       const name=input(x.name,{maxlength:String(MAX_NAME),'aria-label':'습관 이름'});name.addEventListener('input',()=>{x.name=name.value;});
       let row=null;const grip=dragHandle(h,{name:x.name,id:x.id,row:()=>row,rows:()=>dragRows,ids:()=>work.habits.map(y=>y.id),onMove:(a,b)=>{if(moveInGroup(work.habits,a,b))rerender();else{err.textContent=DRAG_TEXT.group;err.hidden=false;}}});   // V12B-4 · V12FIX M-5
-      row=add(el('div',null,'life-edit-row'),grip,name,el('span',KIND_TEXT[x.kind],'life-badge'));row.dataset.dragRow=x.id;
+      row=add(el('div',null,'life-edit-row'),grip,name,el('span',KIND_TEXT[x.kind],'life-badge'),recordOnly(x.id,st.today)?el('span',RECORD_ONLY_TEXT+' · 점수 0','life-badge hb-rec-only'):null);row.dataset.dragRow=x.id;   // V25C: 습관 편집 해소 = "기록만"
       if(x.kind==='TIME'){const t=input(x.target.time??'',{placeholder:'목표 HH:MM','aria-label':'목표 시각',maxlength:'5'});t.addEventListener('input',()=>{x.target.time=t.value.trim()===''?null:t.value.trim();});add(row,t);}
       if(x.kind==='DURATION'){const m=input(x.target.minutes?String(x.target.minutes):'',{inputmode:'numeric',placeholder:'목표 분','aria-label':'목표 분'});m.addEventListener('input',()=>{x.target.minutes=m.value.trim()===''?null:int(m.value);});add(row,m);}
       if(x.kind==='COUNT'){const c=input(x.target.count?String(x.target.count):'',{inputmode:'numeric',placeholder:'목표 횟수','aria-label':'목표 횟수'});c.addEventListener('input',()=>{x.target.count=c.value.trim()===''?null:int(c.value);});const per=select([['DAY','하루'],['WEEK','한 주']],x.target.per);per.addEventListener('change',()=>{x.target.per=per.value;});add(row,c,per);}
@@ -1574,7 +1576,7 @@ export function renderHabitBoard(root,ctx,st,{actionDefs=[],actionDays={},action
       onMove:(a,z)=>{const x=board.rows.find(y=>y.id===a),y=board.rows.find(w=>w.id===z);if(x&&y&&Boolean(x.pinned)!==Boolean(y.pinned)){st.message=DRAG_TEXT.group;st.error=false;void ctx.rerender();return;}   // V12FIX M-5
         habitSave(list=>{moveInGroup(list,a,z);},DRAG_TEXT.reason,DRAG_TEXT.moved)();}}):null;
     if(grip){tr.dataset.dragRow=r.id;dragTrs.push(tr);}
-    add(tr,add(el('th',null,'hb-name-col'+(grip?' hb-drag-col':'')),grip,name));
+    add(tr,add(el('th',null,'hb-name-col'+(grip?' hb-drag-col':'')),grip,name,r.kind==='LIFE'&&recordOnly(r.id,today)?el('span',RECORD_ONLY_TEXT,'hb-rec-only'):null));   // V25C: 성취표 해소 행 = "기록만"
     for(const c of r.cells){
       const meal=r.kind==='LIFE'&&isMealHabit(r.h),cell=el('button',meal&&c.state==='miss'?'✕':STATE_MARK[c.state],'hb-cell hb-'+c.state+(meal&&c.state==='miss'?' hb-meal-miss':'')+(c.date===today?' hb-today':'')+(vd&&c.date===vd?' hb-view':''));cell.type='button';cell.dataset.state=c.state;cell.dataset.date=c.date;
       cell.setAttribute('aria-label',r.name+' '+dateLabel(c.date)+' '+(r.kind==='LIFE'?boardStateText(r.h,c.state):BOARD_TEXT[c.state]));   // V10C-2·3

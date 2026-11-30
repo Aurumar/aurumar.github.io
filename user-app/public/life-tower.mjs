@@ -326,7 +326,7 @@ const mondayOf=date=>shiftDay(date,-((new Date(date+'T12:00:00Z').getUTCDay()+6)
 // V24B 길: track = 'XFER'면 시즌 = 편입 보스(id 't-') 일정, 완공 = 편입 필기(t-written, 없으면 가장 늦은 t- 보스). 안 주면(수능 길) 편입 항목(t-·tx-)만 빼고 지금 그대로(편입 항목 0인 일정 = 같은 목록).
 // 이 모듈은 import 목록이 고정이라(B44A-4b) track-model.mjs와 같은 규칙을 여기 짧게 둔다(같음 = 시험 track-model B-T9).
 export const XFER_HOUSE_END_ID='t-written';
-const XFER_EXAM_ID=/^tx?-/,CSAT_ONLY_IDS=Object.freeze(['kor','math','eng','hist','soc','sci']);
+const XFER_EXAM_ID=/^tx?-/,CSAT_ONLY_IDS=Object.freeze(['math','eng','hist','soc','sci']);   // V25C: 국어 = 공용(track-model SHARED_SUBJECTS)
 export const towerTrackOf=subjects=>{const shown=(subjects??[]).filter(s=>s&&!s.hidden);return shown.some(s=>String(s.id).startsWith('x-'))&&!shown.some(s=>CSAT_ONLY_IDS.includes(s.id))?'XFER':'CSAT';};
 // V24C2: 엔진 입력 투영 = track-model engineLife 짧은 사본(같음 = 시험 v24c2 E7). 그 길 보스(tx- 뺌) + 다른 길 보스 중 날짜 ≤ 오늘 + 7일(life-achieve EXAM_REVIEW_DAYS). 기억 칸은 track-model과 함께 쓴다.
 const dateOK=v=>typeof v==='string'&&ISO_DATE.test(v)&&Number.isFinite(Date.parse(v+'T12:00:00Z'))&&new Date(v+'T12:00:00Z').toISOString().slice(0,10)===v;

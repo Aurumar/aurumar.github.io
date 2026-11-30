@@ -23,9 +23,9 @@ export const ERROR_CODE_TEXT=Object.freeze({
   'X-NOT_STARTED':'공통: 시작 못 함','X-INTERRUPTED':'공통: 풀다 끊김','X-SOURCE_BLOCKED':'공통: 자료를 못 봄','X-TIME_UNKNOWN':'공통: 걸린 시간 모름',
 });
 // V24B 길(편입/수능): 글만 바꾼다(코드·저장 칸 그대로). 공부 화면의 import 그래프가 고정이라(XW01·SH05) track-model.mjs와 같은 글·판정을 여기 짧게 둔다(같음 = 시험 track-model B-T9).
-export const SUBJECT_TEXT_XFER=Object.freeze({K:'국어',M:'수학',E:'영어',H:'한국사',S:'통합사회',C:'화학·생물·생화학'});
+export const SUBJECT_TEXT_XFER=Object.freeze({K:'국어',M:'수학',E:'영어',H:'한국사',S:'통합사회',C:'화학·유기·생물'});   // V25C: 생화학 → 유기
 export const STUDY_TRACK_TEXT=Object.freeze({XFER:Object.freeze({itemGuide:'번호만: 예) 기출 2025 생물 12번 → 2025-12',bookExample:'책 이름(예: 일반생물학)'})});
-const CSAT_ONLY_IDS=Object.freeze(['kor','math','eng','hist','soc','sci']);
+const CSAT_ONLY_IDS=Object.freeze(['math','eng','hist','soc','sci']);   // V25C: 국어 = 공용(track-model SHARED_SUBJECTS)
 // 금고 투영의 과목 줄(저장된 SUBJECT_DEF) → 길. 저장된 것만 봐도 유효 목록과 같은 답이다(편입 과목이 저장돼 있으면 기본값이 섞이지 않는다).
 export function studyTrackOf(life){
   try{const shown=(life?.subjects??[]).map(r=>r?.data).filter(s=>s&&!s.hidden);return shown.some(s=>String(s.id).startsWith('x-'))&&!shown.some(s=>CSAT_ONLY_IDS.includes(s.id))?'XFER':'CSAT';}catch{return 'CSAT';}
@@ -44,7 +44,7 @@ export const mistakeRefText=(itemRef,book)=>book?book+' '+(bookRefText(itemRef)?
 const mistakeSubject=(id,code,nameOf)=>nameOf?.(id)??subjectText(code);
 // 오답 입력의 과목 고르기: 저장 코드 6개 + 생물. 생물은 코드 C 그대로, id = lf_bio_...(형식 변경 없음, D46 ★1).
 export const BIO_PICK='bio';
-export const mistakeSubjectOptions=(track='CSAT')=>[...SUBJECTS.map(c=>[c,c==='C'?(track==='XFER'?'화학·생화학':'통합과학'):subjectText(c,track)]),[BIO_PICK,'생물']];   // V24B: 편입 길이면 C = 화학·생화학(생물은 아래 따로)
+export const mistakeSubjectOptions=(track='CSAT')=>[...SUBJECTS.map(c=>[c,c==='C'?(track==='XFER'?'화학·유기':'통합과학'):subjectText(c,track)]),[BIO_PICK,'생물']];   // V24B: 편입 길이면 C = 화학·유기(V25C, 생물은 아래 따로)
 export const mistakeFieldsOf=(pick,newId)=>pick===BIO_PICK?{subject:'C',id:('lf_bio_'+newId()).slice(0,40)}:{subject:pick};
 // 최근 책 이름(새 기록을 늘리지 않고 카드를 훑어 계산한다, D46 2.3): 최근 카드부터 겹침 없이.
 export function recentBooks(cards,limit=5){

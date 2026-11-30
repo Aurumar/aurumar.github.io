@@ -3,6 +3,7 @@
 // 등급 업적 2개(grade-up·grade-1)와 칭호 40번은 모의고사 결과(EXAM_RESULT)의 등급으로 열린다(FIX46C, D46 6.3). phase 칸은 남겨 두며 지금은 모두 1이다.
 import {entryDone,lifeDefs,dateKeyOK,dayNumber,shiftDay,kstDate} from './life-model.mjs';
 import {trackOf,mainTarget} from './track-model.mjs';   // V24B: D-100 업적의 목표 시험(길에 따라)
+import {recordOnly} from './life-achieve.mjs';   // V25C: 기록 전용 습관(해소)은 기준일부터 업적 칸 수에 넣지 않는다
 
 const a=(id,group,name,target,o={})=>Object.freeze({id,group,name,target,hidden:false,phase:1,...o});
 const EXAM_SUBJECTS=Object.freeze(['kor','math','eng','hist','soc','sci']),ALL_SUBJECTS=Object.freeze([...EXAM_SUBJECTS,'bio']);
@@ -89,7 +90,7 @@ export function achievements(ach,{life=null,money=null}={}){
     if(sleptBeforeMidnight(card)){sleep++;hit('sleep-30',sleep,date);}
     if(entryOf(card,'hb-nolate')?.done){nolate++;hit('nolate-30',nolate,date);}
     const move=entryOf(card,'hb-workout');if(move?.done&&move.count){workout+=move.count;hit('workout-100',workout,date);}
-    let cells=0;for(const [id,e] of Object.entries(card.habits)){const h=byId.get(id);if(h?entryDone(h,e):e.done)cells++;}
+    let cells=0;for(const [id,e] of Object.entries(card.habits)){if(recordOnly(id,date))continue;const h=byId.get(id);if(h?entryDone(h,e):e.done)cells++;}
     if(cells>=HABIT_DAY_CELLS){cells10++;hit('habit10-30',cells10,date);}
     if((card.dayType==='REST'||card.dayType==='DETOX')&&entryOf(card,'hb-recovery')?.done){rest++;hit('h-rest',rest,date);}
   }

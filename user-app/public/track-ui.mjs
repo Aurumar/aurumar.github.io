@@ -3,7 +3,7 @@
 // 좌우명 고친 글 = V24D XFER_BOARD 길(mottoOf · setMotto · saveBoard, 문이 닫히면 이 기기 저장). lb.motto.v1은 쓰지 않는다.
 // 이 기기 표시 2개(기록 아님, lb.dday.active와 같은 종류): 길 고르기 물음(lb.track.asked) · 수능 D-day 보조 스위치(lb.track.aux, 기본 끔).
 // 엔진(life-achieve) 코드·입력 0. 화면 규칙: DOM 생성 함수만(innerHTML·인라인 style 0). 저장소는 앱이 넘긴 포트(storage)만 쓴다.
-import {trackOf,trackExams,planExams,trackWrites,mainTarget,mainName,phaseOf,isXferSubject,XFER_EXAMS,XFER_MAIN_ID,XFER_PHASES,XFER_PHASE_NAMES,CSAT_ONLY_SUBJECTS} from './track-model.mjs';
+import {trackOf,trackExams,planExams,trackWrites,mainTarget,mainName,phaseOf,isXferSubject,XFER_EXAMS,XFER_MAIN_ID,XFER_PHASES,XFER_PHASE_NAMES,CSAT_ONLY_SUBJECTS,trackOrder,alignSubjects,alignExams,XFER_KOR_NOTE} from './track-model.mjs';
 import {lifeDefs,dDay,shiftDay,dateKeyOK} from './life-model.mjs';
 import {collectRows,saveDefinitions} from './life-flow.mjs';
 import {YEAR_ROW_TEXT_XFER} from './year-grid-model.mjs';
@@ -15,7 +15,7 @@ export const TRACK_UI_TEXT=Object.freeze({
   pickTitle:'어느 길로 갈까요?',
   pickLead:'새 버전에서 한 번만 물어요. D-day·과목·시즌·보스가 고른 길에 맞춰져요.',
   pickNote:'어느 쪽을 골라도 기록·과목·시험 일정은 지우지 않아요. 설정 › 길에서 언제든 바꿔요.',
-  xferOpt:'편입 · 2028 의대 편입',csatOpt:name=>'수능 · '+name,csatSub:'지금 화면 그대로',xferSubjects:'생물·화학·생화학·수학·영어',
+  xferOpt:'편입 · 2028 의대 편입',csatOpt:name=>'수능 · '+name,csatSub:'지금 화면 그대로',xferSubjects:'영어·화학·유기·생물·국어',
   startXfer:'편입으로 시작',startCsat:'수능으로 시작',later:'나중에',
   aux:'수능 D-day도 작게 보기',on:'켬',off:'끔',
   cardTitle:'길',xfer:'편입',csat:'수능',
@@ -23,8 +23,8 @@ export const TRACK_UI_TEXT=Object.freeze({
   mixed:'섞여 있음 · 편입 과목과 수능 과목이 함께 보여요(지금은 수능 길로 셈)',
   dates:'편입 날짜(전부 잠정 · 날짜 고치기에서 바꿔요)',tentative:'잠정',fixed:'확정',
   editDates:'날짜 고치기',viewSubjects:'과목 보기',
-  toXferAsk:'편입 과목 7개를 보이고 수능 전용 과목(국어·수학·영어·한국사·통합사회·통합과학)은 숨겨요. 생물은 두 길이 함께 써요. 편입 일정 5개를 시험 일정에 더해요. 지운 기록 0.',
-  toCsatAsk:'다시 보일 수능 과목을 고르세요(기본 전부). 편입 과목은 숨기고, 편입 일정은 그대로 남아요(지운 것 0).',
+  toXferAsk:'영어·화학·유기·생물·국어(수능 테스트)를 보이고 수능 전용 과목(수학·영어·한국사·통합사회·통합과학)은 숨겨요. 생물·국어는 두 길이 함께 써요. 수학(대학)·생화학·편입영어·서류·면접은 숨김으로 목록에 남아요. 편입 일정 5개를 시험 일정에 더해요. 지운 기록 0.',
+  toCsatAsk:'다시 보일 수능 과목을 고르세요(기본 전부, 국어는 그대로 보여요). 편입 과목은 숨기고, 편입 일정은 그대로 남아요(지운 것 0).',
   toXferGo:'편입으로 바꾸기',toCsatGo:'수능으로 바꾸기',cancel:'그대로 두기',
   limit:'시험 일정이 12개 한도라 편입 일정을 더할 수 없어요 · 지난 회차를 빼거나 합친 뒤 다시 바꿔 주세요',
   reason:to=>'길 바꾸기 · '+(to==='XFER'?'편입':'수능'),
@@ -68,20 +68,84 @@ export function definitionBases(life,defs=lifeDefs(life)){
   out['EXAM_SCHEDULE|exams']=structuredClone(defs.exams);
   return out;
 }
-// 돌려주는 rows = 습관·과목·시험 편집 저장과 같은 모양(collectRows). 편입(저장 전 금고) = 과목 14 + 일정 1 = 15건, 수능 선택 = 고르기 시트 쓰기 0.
+// 돌려주는 rows = 습관·과목·시험 편집 저장과 같은 모양(collectRows). 편입(저장 전 금고) = 과목 15 + 일정 1 = 16건(V25C: 유기 더함), 수능 선택 = 고르기 시트 쓰기 0.
+// V25C: 목록 자리 = trackOrder(편입 = 영어·화학·유기·생물·국어 먼저, 수능 = 기본 수능 과목 먼저). collectRows가 order = 목록 자리로 쓴다.
 export function switchRows(life,to,{keep=CSAT_ONLY_SUBJECTS}={}){
   const v=life??{habits:[],days:[],subjects:[],exams:null},defs=lifeDefs(life);
   const tw=trackWrites(defs,to,{stored:v.subjects.map(x=>x.id),keep});
   if(tw.code)return {rows:[],bases:null,code:tw.code};
   const map=new Map(tw.subjects.map(s=>[s.id,s]));
-  const subjects=[...defs.subjects.map(s=>map.has(s.id)?{...s,hidden:map.get(s.id).hidden}:{...s}),...tw.subjects.filter(s=>!defs.subjects.some(d=>d.id===s.id)).map(s=>({...s}))];
+  const subjects=trackOrder([...defs.subjects.map(s=>map.has(s.id)?{...s,hidden:map.get(s.id).hidden}:{...s}),...tw.subjects.filter(s=>!defs.subjects.some(d=>d.id===s.id)).map(s=>({...s}))],to);
   const work={habits:defs.habits.map(x=>structuredClone(x)),subjects,exams:structuredClone(tw.exams??defs.exams)};
   return {rows:collectRows(work,v,defs),bases:definitionBases(life,defs),code:null};
+}
+// ---------- V25C 이미 편입인 금고: 새 구성으로 맞추기(한 번 누름 · 미리 보기 · 자동 쓰기 0) ----------
+// 카드 = 이 기기에 한 번(lb.track.align25: [나중에]·[맞추기] 누르면 다시 안 띄움). 설정 길 칸의 같은 단추는 늘 있다(바꿀 것이 있을 때).
+// 과목 쓰기 = SUBJECT_DEF 묶음(길 바꾸기와 같은 collectRows → saveDefinitions). 일정 쓰기는 따로 센다(EXAM_SCHEDULE 1).
+export const TRACK_ALIGN_KEY='lb.track.align25';
+export const ALIGN_TEXT=Object.freeze({
+  title:'과목을 새 구성으로 맞추기',
+  lead:'편입 과목이 영어·화학·유기·생물·국어(수능 테스트)로 바뀌었어요. 눌러야만 바꿔요(지운 기록 0).',
+  show:'켜짐',hide:'숨김',add:'추가',rename:'이름',kept:'그대로(직접 고친 과목)',
+  go:'과목 맞추기',later:'나중에',none:'이미 새 구성이에요',
+  done:n=>'과목을 새 구성으로 맞췄어요 · 쓰기 '+n+'건',
+  reason:'과목 새 구성 맞추기',settings:'새 구성으로 맞추기',
+  // V25C 2-5: 일정 잠정값 새로 맞추기(같은 카드, 쓰기는 따로 = EXAM_SCHEDULE 1)
+  examTitle:'일정 잠정값 새로 맞추기',examLead:'편입 일정 잠정값이 2027학년도 실제 일정 기준으로 바뀌었어요. 옛 기본값 그대로이고 잠정인 줄만 바꿔요(고친 줄은 그대로).',
+  examGo:'일정 맞추기',examDone:'일정 잠정값을 새로 맞췄어요 · 쓰기 1건',examReason:'편입 일정 잠정값 맞추기',
+});
+export const ALIGN_EXAMS='EXAMS';   // switchTrack(ctx,'XFER',{keep:ALIGN_EXAMS}) = 일정만 맞추기(앱 p.switch(to,keep) 모양 그대로)
+export const alignPlanOf=life=>{try{if(lifeTrackOf(life)!=='XFER')return null;const d=lifeDefs(life);return {subjects:alignSubjects(d),exams:alignExams(d.exams)};}catch{return null;}};
+export const alignNeed=plan=>Boolean(plan&&(plan.subjects?.need||plan.exams?.need));
+export const alignTitle=plan=>plan&&!plan.subjects?.need&&plan.exams?.need?ALIGN_TEXT.examTitle:ALIGN_TEXT.title;
+export function alignDue({storage,life}){return get(storage,TRACK_ALIGN_KEY)===null&&alignNeed(alignPlanOf(life));}
+export function markAlign(storage,how){put(storage,TRACK_ALIGN_KEY,how==='later'?'later':'done');}
+// 맞추기 쓰기 줄(순수): what = 'SUBJECTS'(과목 SUBJECT_DEF 묶음) | 'EXAMS'(EXAM_SCHEDULE 1). 바꿀 것이 없으면 rows = [].
+export function alignRows(life,what='SUBJECTS'){
+  const v=life??{habits:[],days:[],subjects:[],exams:null},defs=lifeDefs(life);
+  if(what==='EXAMS'){
+    const e=alignExams(defs.exams);if(!e.need)return {rows:[],bases:null};
+    const work={habits:defs.habits.map(x=>structuredClone(x)),subjects:defs.subjects.map(x=>structuredClone(x)),exams:e.exams};
+    return {rows:collectRows(work,v,defs).filter(r=>r.type==='EXAM_SCHEDULE'),bases:definitionBases(life,defs)};
+  }
+  const p=alignSubjects(defs);
+  if(!p.need)return {rows:[],bases:null};
+  const work={habits:defs.habits.map(x=>structuredClone(x)),subjects:p.subjects,exams:structuredClone(defs.exams)};
+  return {rows:collectRows(work,v,defs),bases:definitionBases(life,defs)};
+}
+export async function alignTrack(ctx,{after=null,what='SUBJECTS'}={}){
+  const r=alignRows(ctx.getWhole?.().life??null,what);
+  const n=r.rows.length?await saveDefinitions(ctx,r.rows,what==='EXAMS'?ALIGN_TEXT.examReason:ALIGN_TEXT.reason,{},r.bases):0;
+  if(after)await after();
+  return {saved:n};
+}
+// 미리 보기 + 단추. p = {h, life, go(what) → Promise({saved}), later()?, sheet?}. 과목·일정 두 묶음을 한 화면에, 단추·쓰기는 따로.
+export function renderAlign(p){
+  const {el,add,button}=p.h,plan=alignPlanOf(p.life??null),box=el('div',null,(p.sheet?'lb-play-sheet ':'')+'tu-align');box.setAttribute('aria-label',alignTitle(plan));
+  const s=plan?.subjects,e=plan?.exams,btns=[];
+  if(s?.need||!e?.need){
+    add(box,el('p',ALIGN_TEXT.lead,'small'));
+    const dl=el('dl',null,'tu-align-list'),row=(k,v)=>{if(v.length)add(dl,add(el('div',null,'tu-date'),el('dt',k),el('dd',v.join(' · '))));};
+    if(s){row(ALIGN_TEXT.show,s.show);row(ALIGN_TEXT.hide,s.hide);row(ALIGN_TEXT.add,s.add);row(ALIGN_TEXT.rename,s.rename.map(([a,b])=>a+' → '+b));row(ALIGN_TEXT.kept,s.kept);}
+    add(box,dl);
+    if(s?.need)btns.push(button(ALIGN_TEXT.go,()=>p.go?.('SUBJECTS'),'primary tu-align-go'));
+  }
+  if(e?.need){
+    add(box,el('p',ALIGN_TEXT.examLead,'small tu-align-exam-lead'));
+    const dl=el('dl',null,'tu-align-list tu-align-exams');
+    for(const c of e.changes)add(dl,add(el('div',null,'tu-date'),el('dt',c.name),el('dd',c.from+' → '+c.to+' (잠정)')));
+    add(box,dl);btns.push(button(ALIGN_TEXT.examGo,()=>p.go?.(ALIGN_EXAMS),(btns.length?'secondary':'primary')+' tu-align-go tu-align-exam-go'));
+  }
+  if(!alignNeed(plan)){add(box,el('p',ALIGN_TEXT.none,'small muted'));return box;}
+  add(box,add(el('div',null,p.sheet?'lb-play-sheet-btns':'button-row'),...btns,p.later?button(ALIGN_TEXT.later,()=>p.later(),'secondary tu-align-later'):null));
+  return box;
 }
 // ctx = 앱 lifeCtx()(entity·reload·getWhole·draftMode), after = 저장 뒤 오늘 화면 상태 다시 읽기(앱이 life-ui prepareLife를 넘김). 돌려주는 값 = {saved, code}.
 export async function switchTrack(ctx,to,{keep,after=null}={}){
   const life=ctx.getWhole?.().life??null;
   if(lifeTrackOf(life)===to&&to==='CSAT'&&!trackMixed(life))return {saved:0,code:null};
+  // V25C: 이미 편입인 금고에서 [편입] = 새 구성으로 맞추기(소유자가 고친 과목은 그대로, alignRows). 맞출 것이 없으면 쓰기 0.
+  if(lifeTrackOf(life)==='XFER'&&to==='XFER'){const r=await alignTrack(ctx,{after,what:keep===ALIGN_EXAMS?'EXAMS':'SUBJECTS'});return {saved:r.saved,code:null};}   // keep = ALIGN_EXAMS → 일정 잠정값만
   const p=switchRows(life,to,{keep});
   if(p.code)return {saved:0,code:p.code};
   const n=p.rows.length?await saveDefinitions(ctx,p.rows,T.reason(to),{},p.bases):0;
@@ -232,6 +296,8 @@ export function renderTrackCard(p){
     const dl=el('dl',null,'tu-dates');dl.setAttribute('aria-label',T.dates);
     for(const x of [...(ex?.items??[])].sort(byDate)){const s=el('span',x.status==='확정'?T.fixed:T.tentative,'tu-pill');s.dataset.tone=x.status==='확정'?'ok':'ready';add(dl,add(el('div',null,'tu-date'),el('dt',x.id===XFER_MAIN_ID?x.name+'(메인)':x.name),el('dd',x.date),s));}
     add(sec,dl);
+    // V25C: 새 구성으로 맞추기 단추(바꿀 것이 있을 때 늘). 누르면 아래에 미리 보기 → [맞추기] = 길 바꾸기 쓰기 길(switch 'XFER' = alignTrack).
+    if(alignNeed(alignPlanOf(life))&&p.switch)add(sec,add(el('div',null,'tu-row tu-align-row'),el('span',alignTitle(alignPlanOf(life)),'tu-row-l'),button(ALIGN_TEXT.settings,()=>openAlign(),'secondary tu-align-open')));
   }
   add(sec,add(el('div',null,'button-row tu-btns'),p.edit?button(T.editDates,()=>p.edit(),'secondary'):null,p.edit?button(T.viewSubjects,()=>p.edit(),'secondary'):null));
   add(sec,ask);
@@ -251,7 +317,11 @@ export function renderTrackCard(p){
     });},'primary tu-go');go.dataset.to=to;
     add(ask,err,add(el('div',null,'button-row'),go,button(T.cancel,()=>{ask.hidden=true;ask.replaceChildren();},'secondary')));
   }
-  sec.ask=openAsk;   // 시험·연결용
+  function openAlign(){
+    ask.replaceChildren();ask.hidden=false;
+    add(ask,renderAlign({h:p.h,life,go:what=>p.perform?.(async()=>{const r=await p.switch('XFER',what===ALIGN_EXAMS?ALIGN_EXAMS:undefined);markAlign(p.storage,'done');p.status?.(what===ALIGN_EXAMS?ALIGN_TEXT.examDone:ALIGN_TEXT.done(r.saved??0));await p.rerender?.();}),later:()=>{ask.hidden=true;ask.replaceChildren();}}));
+  }
+  sec.ask=openAsk;sec.align=openAlign;   // 시험·연결용
   return sec;
 }
 export function renderMottoCard(p){

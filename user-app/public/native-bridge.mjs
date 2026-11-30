@@ -373,6 +373,8 @@ export function createNativeBridge({native=globalThis.LifeBrickNative,storage,no
     payApps(){const r=callNative(native,'payAppCandidates');return r.ok===true&&Array.isArray(r.apps)?r.apps.slice(0,60).map(normalizePayApp).filter(Boolean):null;},
     setPayApp:(pkg,on)=>PAY_APP_PACKAGE.test(pkg??'')?callNative(native,'setPayAppAllowed',pkg,on===true):{ok:false,error:'BAD_PACKAGE'},
     pending:()=>pending.slice(),
+    // V25A: 초안의 앱 별칭(카드 고르기 단서). 메모리에만 있고 초안 항목·저장소에는 싣지 않는다. 옛 다리(별칭 없음)·따로 넣기 초안은 null.
+    sourceOf:d=>sourceOf.get(d)??null,
     // 다리에서 미처리 결제 알림을 읽어 보이는 목록(pending)을 만든다. 쓰기 0. 이미 처리한 것·같은 알림은 건너뛰고 다리에 처리됨만 알린다.
     refreshDrafts(){
       if(!available()){pending=[];lastError=null;return pending;}
@@ -542,9 +544,48 @@ export function renderPayChip(root,{h,br,onOpen}){
 // recurringName(draft)=정기 결제 규칙과 맞으면 규칙 이름(B48). 작은 칩만 보이고 자동 확정은 없다.
 // alreadyAdded(draft)=이미 가계부에 같은 결제로 보이는 거래가 있으면 참(B48C F1). 경고만 하고 막지 않는다.
 // FIX67 (M-06): refundMatch(draft) = 취소 알림과 맞는 장부 지출 {text,label}(없으면 null). 단추는 onAdd(취소 초안)를 부르고, 부른 쪽이 환불 입력창을 미리 채워 열기만 한다(자동 저장 없음). 못 찾으면 예전 문구.
-export function payDraftBody({h,br,formatWon,onAdd,onDiscard,recurringName=null,alreadyAdded=null,refundMatch=null}){
+// V25A: link(선택) = 카드·분류 미리 고름(pay-link.mjs를 부른 쪽이 계산). 없으면 예전과 같다. 있으면 시트 머리(고정) [n건 모두 가계부에 넣기]와
+// 줄마다 "카드 · 이름"·"분류 · 이름" + 고른 까닭 + [카드 바꾸기]·[분류 바꾸기](누르면 고르기 단추 줄, 고른 값은 그 초안에만). 쓰기는 부르는 쪽 콜백뿐.
+// link = {text:{card,category,needCard,needCategory,fixCard,fixCategory}, of(d)=>{card:{name,why},cat:{name,why}}, cards:[[id,이름]], cats:[[id,이름]],
+//         setCard(d,id), setCat(d,id), done:글|null, bulk:{label:글|null, note:글|null, onOpen()}}
+function payLinkHead(body,h,link,n){
+  if(link.done)h.add(body,h.el('p',link.done,'native-pay-done'));
+  if(n<2||!link.bulk)return;
+  const head=h.el('div',null,'native-pay-head');
+  if(link.bulk.label)h.add(head,h.button(link.bulk.label,()=>link.bulk.onOpen(),'primary native-pay-bulk'));
+  if(link.bulk.note)h.add(head,h.el('p',link.bulk.note,'muted small'));
+  h.add(body,head);
+}
+function payLinkLine(h,link,d){
+  const t=link.text,v=link.of(d),box=h.el('div',null,'native-pay-link'),picks=h.el('div',null,'native-pay-picks'),choices=h.el('div',null,'native-pay-choices');choices.hidden=true;
+  const pill=(label,name,need)=>h.el('span',name?label+' · '+name:need,'native-pay-pick'+(name?'':' need'));
+  h.add(picks,pill(t.card,v.card.name,t.needCard),pill(t.category,v.cat.name,t.needCategory));h.add(box,picks);
+  for(const [why,need] of [[v.card.why,t.needCard],[v.cat.why,t.needCategory]])if(why&&why!==need)h.add(box,h.el('p',why,'muted small native-pay-why'));
+  let open=null;
+  const toggle=(kind,list,pick)=>{
+    if(open===kind){open=null;choices.hidden=true;choices.replaceChildren();return;}
+    open=kind;choices.replaceChildren(...list.map(([id,name])=>h.button(name,()=>pick(d,id),'secondary native-pay-choice')));choices.hidden=false;
+  };
+  h.add(box,h.add(h.el('div',null,'button-row native-pay-fix'),h.button(t.fixCard,()=>toggle('card',link.cards,link.setCard),'secondary'),h.button(t.fixCategory,()=>toggle('cat',link.cats,link.setCat),'secondary')),choices);
+  return box;
+}
+// V25A: [모두 넣기] 확인 화면(시트 제목이 건수를 말하므로 view.title은 없어도 됨). plan = pay-link bulkPlan, view = {title?,sum,budget,ok,note,hold,go,back}(글). [넣기]·[돌아가기] 줄은 아래 고정. 누르기 전 쓰기 0.
+export function payBulkBody({h,formatWon,plan,view,onGo,onBack}){
+  const body=h.el('div',null,'native-pay-list native-pay-bulkview');
+  h.add(body,view.title?h.el('h3',view.title):null,h.el('p',view.sum,'native-pay-sum'),h.el('p',view.budget,view.ok?'muted small':'native-pay-short'),h.el('p',view.note,'muted small'));
+  const rows=h.el('div',null,'native-pay-bulkrows');
+  for(const it of plan.ready)h.add(rows,h.add(h.el('div',null,'native-pay-item'),h.add(h.el('div',null,'native-pay-main'),h.el('strong',formatWon(it.amount)),h.el('span',(it.merchant||'가맹점 모름')+' · '+it.date,'muted small')),
+    h.el('span',it.accountName+' · '+it.categoryName,'native-pay-pick')));
+  h.add(body,rows);
+  if(view.hold)h.add(body,h.el('p',view.hold,'muted small'));
+  const go=h.button(view.go,()=>onGo(),'primary');go.disabled=!view.ok;
+  h.add(body,h.add(h.el('div',null,'button-row native-pay-bulkgo'),go,h.button(view.back,()=>onBack(),'secondary')));
+  return body;
+}
+export function payDraftBody({h,br,formatWon,onAdd,onDiscard,recurringName=null,alreadyAdded=null,refundMatch=null,link=null}){
   const body=h.el('div',null,'native-pay-list'),list=br.pending();
   if(!list.length)h.add(body,h.el('p',NATIVE_TEXT.empty,'muted'));
+  if(link)payLinkHead(body,h,link,list.length);
   for(const d of list){
     const cancel=d.kind==='CANCEL',head=h.el('strong',(cancel?'취소 · ':'')+(d.needsAmount?NATIVE_TEXT.needsAmount:formatWon(d.amount)+(d.estimate?' ('+NATIVE_TEXT.estimate+')':''))),sub=h.el('span',(d.merchant||'가맹점 모름')+' · '+kstDateOf(d.at)+' '+kstTimeOf(d.at)+(d.last4?' · 카드 끝 '+d.last4:''),'muted small');
     const row=h.add(h.el('div',null,'native-pay-item'+(cancel?' cancel':'')),h.add(h.el('div',null,'native-pay-main'),head,sub));
@@ -568,6 +609,7 @@ export function payDraftBody({h,br,formatWon,onAdd,onDiscard,recurringName=null,
       }
       h.add(row,box);
     }
+    if(link&&!cancel)h.add(row,payLinkLine(h,link,d));
     h.add(row,h.add(h.el('div',null,'button-row'),cancel?null:h.button(NATIVE_TEXT.add,()=>onAdd(d),'primary'),h.button(cancel?NATIVE_TEXT.ok:NATIVE_TEXT.discard,()=>onDiscard(d),'secondary')));
     h.add(body,row);
   }
